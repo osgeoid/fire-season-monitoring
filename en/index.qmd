@@ -1,26 +1,136 @@
 ---
-title: "Tutorial template"
-description: "A starting point for an OSGeo Indonesia tutorial: a bilingual website of executed notebooks."
+title: "QGIS Advanced: Automated Fire Season Monitoring"
+description: "The 2019 fire season of Kalimantan Tengah, from a year of satellite hotspots to a daily bulletin that QGIS makes by itself: an advanced QGIS course on one real question."
 toc: false
 ---
 
-# Tutorial template
+# QGIS Advanced: Automated Fire Season Monitoring
 
-This is the starting point for a tutorial by OSGeo Indonesia. It is a website of chapters, each a Jupyter
-notebook shown with its outputs or a plain page, in English, in Bahasa Indonesia or in both. Replace this
-page with an introduction to your own tutorial: what it teaches, who it is for, and what readers need
-before they start.
+::: {.lead}
+The 2019 fire season in Kalimantan Tengah: from a year of satellite hotspots to a bulletin that QGIS makes every day
+by itself
+:::
+
+![Kalimantan Tengah in the 2019 season as the tutorial counts it: the 181,386 VIIRS detections of S-NPP and NOAA-20 from 1 July to 30 November, one small red dot each, so that where they crowd the province turns dark red; 48.1% of them fell on the peat of the CIFOR map, in brown. The 14 kabupaten and kota have white borders, and the neighbouring provinces are grey (ledger L51).](../assets/hero/hero.webp){.hero fig-alt="Kalimantan Tengah, north up, a pale sand-coloured province in the middle of the banner, among the grey land of the rest of Borneo, with the islands of Bangka and Belitung at the far left and the west coast of Sulawesi at the far right, on a pale grey sea. The south of the province, along the coast, is crowded with red, thickest over the brown patches of peat in the south-east, where whole areas are solid red. Towards the north the red thins to scattered specks along lines running north to south, and the far north is almost clear."}
+
+In 2019, SiPongi of the Ministry of Forestry recorded 317,749 ha burned in Kalimantan Tengah, a fifth of all the area
+burned in Indonesia that year (ledger L22). The satellites of NASA's FIRMS detected fire in the province 91,746 times
+from Suomi NPP alone, 69% of them in September (ledger L24). This tutorial follows that season with QGIS, from the raw
+detections to a daily product that runs without anyone opening the window.
+
+Every chapter answers a part of one question: **what did the satellites see in the 2019 season, where and when did it
+burn, what burned and where did the smoke go, and can QGIS report it every day by itself?** On the way it teaches what
+an intermediate user meets only rarely: data of hundreds of thousands of rows, spatial indexes and the order of a
+query, time zones, cloud-optimized imagery, meshes of climate data, models with conditions, Python, and runs from the
+command line on a schedule.
+
+**Who it is for.** Users who know QGIS well: who can join, filter, write an expression and build a simple model, and
+want to make QGIS work at scale and on its own. Analysts of disaster, forestry and environment agencies, and students
+of remote sensing and geography. If the field calculator and Processing are new to you, start with
+[QGIS Intermediate: Health Accessibility](https://osgeo.id/health-accessibility/).
+
+## What makes it different
+
+- **One season, one product.** The hotspots of Chapter 2 are the ones grouped into fire events, laid over peat,
+  compared with burn scars and followed downwind, and the chain that does it runs every day in Part IV.
+- **Scale is part of the lesson.** One way of asking which hotspots lie in the province takes about 8 seconds, another
+  with the same answer about 3.5 minutes (ledger L24). The chapters show why, and measure it.
+- **Every chapter ends with a check.** A number you should get, reached a second way, and what it means if you do not.
+- **Every number has a source.** Every number in the text is measured by a script that runs in QGIS 4.4.0 or cited
+  to a primary source, on the [sources page](sources.qmd); every picture is taken by a script in a fresh QGIS
+  profile.
+- **No plugins.** Only what QGIS installs.
+
+## What this tutorial is, and is not
+
+- **A course, not a fire report.** The maps are made from open data to teach a method. A hotspot is a pixel in which
+  a sensor saw heat, not a mapped fire (ledger L16), and the counts here are not an official assessment of the 2019
+  fires.
+- **One version of QGIS.** The steps and pictures were made with QGIS 4.4.0 on Windows 11. Menus in other versions
+  can differ.
+
+## Software
+
+| Software | What it does here |
+|---|---|
+| QGIS 4.4 | everything you see and click: layers, expressions, virtual layers, the temporal controller, mesh layers, the STAC connection, Processing, the Model Designer and print layouts |
+| GDAL | reads and writes the GeoPackage, CSV and GeoTIFF files, reads the ERA5 netCDF as a raster, and opens the Sentinel-2 images on the web without downloading them; QGIS installs it |
+| Python | comes with QGIS; Chapter 13 writes the fire season as a Processing script, and Chapters 14 and 15 run it every day |
+| `qgis_process` | comes with QGIS: runs models and scripts from the command line, without the window (Chapters 14, 15 and 17) |
+| Task Scheduler | comes with Windows: starts the daily chain at a set time (Chapter 14) |
+| A web browser | opens the map of tiles that Chapter 16 makes, with Leaflet |
+
+## The workflow
+
+Each box is a result. Each arrow carries the chapters that take the step.
+
+```{mermaid}
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["The data<br/>a year of VIIRS and MODIS hotspots, boundaries, SiPongi"] -->|Ch 1 to 3| B["One season, one project<br/>hotspots in WIB, in the province, checked"]
+  B -->|Ch 4 to 7| C["Fire events<br/>through time, grouped, described, on peat"]
+  C -->|Ch 8 and 9| D["Burn scars<br/>Sentinel-2 from the cloud, dNBR, matched with detections"]
+  C -->|Ch 10 and 11| E["Wind, rain and smoke<br/>ERA5 as meshes, wedges downwind"]
+  C -->|Ch 12 to 15| F["The daily chain<br/>a model, a script, qgis_process, a bulletin"]
+  F -->|Ch 16 and 17| G["Shared and timed<br/>tiles for the web, the chain at scale"]
+  D -->|Ch 18| H["The season in review<br/>detections, burn scars and SiPongi compared"]
+  G -->|Ch 18| H
+```
 
 ## Chapters
 
 {{< include _chapters.md >}}
 
-A chapter written in one language only still appears in the other language's list, on a short page that
-links to the version that exists.
+All eighteen chapters are ready. Each opens with "At a glance": what it builds, what it needs from the chapters
+before it, and how long it takes, from 60 minutes to 2.5 hours; about 26.5 hours in all. Each part answers one
+question: what the satellites saw, where and when it burned, what burned and where the smoke went, whether QGIS can
+do it every day by itself, and who else can use it and what it cannot say.
 
 ## Before you start
 
-- **Software:** the environment in [`environment.yml`](https://github.com/osgeoid/tutorial-template/blob/main/environment.yml).
-- **Data:** the first chapter uses a small file in `sample-data/`, included in the repository.
-- **The notebooks:** each chapter is shown with the outputs of the author's run. The "View source" link at the
-  foot of each page opens it on GitHub, where you can download it and run it yourself.
+- **Software:** [QGIS](https://qgis.org/) 4.4, free and open source.
+- **Tested on:** Windows 11 with QGIS 4.4.0. The chapters have not been run on macOS or Linux yet.
+- **Data:** everything is in `sample-data/` of the repository, about 68 MB, so you can follow without an account.
+  Only the Sentinel-2 images of Chapters 8 and 9 are read from the web, at the time of use.
+- **Order:** follow the chapters in order. Each starts from the project `kalteng.qgz` as the chapter before it saved
+  it, and later chapters use layers and models made earlier.
+- **Time:** some steps keep QGIS busy for minutes: in Chapter 12 the model runs once for each of the 14 kabupaten,
+  about 6 minutes in all (ledger L41).
+
+## Where the numbers come from
+
+Every number and fact in the chapters comes from a row of the [sources page](sources.qmd), which says how it was
+measured, with which script, or where and when it was read.
+
+## Data credits
+
+- **Boundaries:** Badan Informasi Geospasial (BIG), administrative boundaries, release 2026-06-01, simplified. For
+  non-commercial use only; not a legal reference.
+- **Hotspots:** NASA FIRMS, MODIS (MCD14ML) and VIIRS (VNP14IMG, VJ114IMG) active fire data.
+- **Burned area:** SiPongi, Kementerian Kehutanan.
+- **Peat:** CIFOR, Tropical and Subtropical Wetlands Distribution v2.1, CC BY 4.0.
+- **Wind and rain:** ERA5, Copernicus Climate Change Service, CC BY 4.0.
+- **Population:** WorldPop, Indonesia 2019, R2025A, CC BY 4.0.
+- **Land cover:** ESA WorldCover 2020 v100, CC BY 4.0.
+
+The sources, dates and terms of each file are on the [sources page](sources.qmd) and in
+[LICENSE-CONTENT.md](https://github.com/osgeoid/fire-season-monitoring/blob/main/LICENSE-CONTENT.md).
+
+## Bahasa Indonesia
+
+The tutorial is written in English first. The [Indonesian edition](../id/index.qmd) is translated from it, chapter by
+chapter. Names of QGIS menus, tools and buttons stay in English, as QGIS 4.4 shows them.
+
+## Repository
+
+Source, issues and history: [github.com/osgeoid/fire-season-monitoring](https://github.com/osgeoid/fire-season-monitoring).
+Corrections and translations are welcome: see
+[how to contribute](https://github.com/osgeoid/fire-season-monitoring/blob/main/CONTRIBUTING.md).
+Maintainer: Benny Istanto. Part of the tutorials of [OSGeo Indonesia](https://osgeo.id/).
+
+## Licence and citation
+
+Code under the [Mozilla Public License 2.0](https://github.com/osgeoid/fire-season-monitoring/blob/main/LICENSE),
+text and figures under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data keep their own terms,
+listed above and on the [sources page](sources.qmd). To cite the tutorial, use the
+[citation file](https://github.com/osgeoid/fire-season-monitoring/blob/main/CITATION.cff) of the repository.

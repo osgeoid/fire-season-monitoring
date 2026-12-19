@@ -1,0 +1,288 @@
+---
+title: "Chapter 2: A season of hotspots"
+glance:
+  build: "a layer `hotspots_snpp` in `kalteng.gpkg`: the 180,850 VIIRS detections of 2019 around the province that FIRMS marks as vegetation fires, each with the kabupaten it fell in, counted three ways"
+  needs: "the project of Chapter 1"
+  time: "about 60 minutes"
+  level: "advanced"
+---
+
+# Chapter 2: A season of hotspots
+
+Chapter 1 counted fourteen kabupaten. This chapter counts 182,772 rows: every detection that the VIIRS sensor on
+Suomi NPP made in 2019 in a box around Kalimantan Tengah (ledger L3). At this size, the order in which QGIS is asked
+to do things starts to matter. One way of asking which hotspots lie in the province finishes in seconds; another,
+which gives the same answer, takes minutes.
+
+So the chapter is about working at scale as much as about fire. It loads the file with a spatial index, filters it
+before QGIS reads the rows, stores the answer to the spatial question once so that later chapters only filter on a
+field, and checks that answer three ways.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- load a large text file of points with a spatial index, and say what the index changes;
+- filter a layer on its data provider, so that QGIS never reads the rows left out;
+- give every point the polygon it falls in, once, with Join attributes by location;
+- say why an expression evaluated once per point is slow, and turn it around so it runs once per polygon;
+- query layers with SQL in a virtual layer, using the spatial index;
+- compute with dates and project variables in a filter.
+
+## 1. Three files, one season
+
+`sample-data/` holds one file per sensor, each the FIRMS yearly file for Indonesia cut to the box 108° to 119° E, 7° S
+to 4° N (ledger L3):
+
+| File | Sensor | Rows | Size |
+|---|---|---|---|
+| `firms_viirs_snpp_2019.csv` | VIIRS, Suomi NPP | 182,772 | 14.5 MB |
+| `firms_viirs_noaa20_2019.csv` | VIIRS, NOAA-20 | 181,138 | 14.7 MB |
+| `firms_modis_2019.csv` | MODIS, Aqua and Terra | 39,874 | 3.1 MB |
+
+The box is larger than the province on purpose. Fires in Kalimantan Barat and Kalimantan Selatan burn next door, and
+their smoke does not stop at a boundary; Chapter 11 needs them. This chapter works with Suomi NPP. Chapter 3 brings in
+the other two and asks how far they agree.
+
+Open `firms_viirs_snpp_2019.csv` in a text editor. The first line names the fields:
+
+```
+latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight,type
+-3.02945,115.16177,333.67,0.4,0.37,2019-01-01,0552,N,VIIRS,n,2,291.89,5.98,D,0
+```
+
+A point, the size of its pixel (`scan`, `track`), when it was seen (`acq_date`, `acq_time`, in UTC), by which
+satellite, how confident the algorithm is, whether by day or night, and `type`, what FIRMS thinks the heat source is
+(ledger L5). Chapter 3 reads these fields one by one.
+
+## 2. Loading with a spatial index
+
+1. Choose **Layer > Add Layer > Add Delimited Text Layer…**.
+2. **File name**: `kalteng/data/firms_viirs_snpp_2019.csv`. **File Format**: **CSV (comma separated values)**.
+3. **Record and Fields Options**: tick **First record has field names** and **Detect field types**.
+4. **Geometry Definition**: **Point coordinates**, **X field** `longitude`, **Y field** `latitude`, **Geometry CRS**
+   **EPSG:4326 - WGS 84**.
+5. **Layer Settings**: tick **Use spatial index**.
+6. Click **Add**, and **Close**.
+
+![Add Delimited Text Layer, filled in for the VIIRS file, with the spatial index ticked.](images/02-source.png){fig-alt="The Add Delimited Text Layer page of the Data Source Manager. File name ends in kalteng\\data\\firms_viirs_snpp_2019.csv; File Format CSV (comma separated values); under Record and Fields Options, First record has field names and Detect field types are ticked; under Geometry Definition, Point coordinates with X field longitude, Y field latitude and Geometry CRS EPSG:4326 - WGS 84; under Layer Settings, Use spatial index is ticked and Use subset index and Watch file are not. The Sample Data table shows the columns latitude, longitude, bright_ti4, scan, track and acq_date with their detected types, Decimal (double) and Date, and the start of acq_time, Integer, whose first values read 0552 and 0553."}
+
+The layer has 182,772 points (ledger L24). **Sample Data** at the bottom of the dialog shows what **Detect field
+types** makes of each column: `acq_date` is a date, good; `acq_time` is an integer, so the time `0552` becomes the
+number 552 and loses its leading zero (ledger L24). Nothing is lost that cannot be rebuilt, and Chapter 3 rebuilds it.
+
+**What the spatial index does.** A text file has no index: to answer "which points lie in this polygon?" QGIS must
+read every row and test every point. With **Use spatial index**, the provider builds an index in memory as it loads,
+a tree of boxes, and the question first asks the tree which points can possibly lie in the polygon's box. On the
+author's computer, giving every hotspot its kabupaten (section 4) took about 13 seconds without the index and
+about 5 with it (ledger L24). The answer is the same; the index only saves reading. Your times will differ with your
+computer; the ratio is what to look at.
+
+## 3. A filter on the provider
+
+`type` tells what FIRMS thinks each point is (ledger L5):
+
+| `type` | Means | Rows |
+|---|---|---|
+| 0 | presumed vegetation fire | 180,850 |
+| 1 | active volcano | 19 |
+| 2 | other static land source | 1,564 |
+| 3 | offshore | 339 |
+
+Counts from the file (ledger L3). Types 1 to 3 are heat that FIRMS already knows is not a fire in vegetation. This
+tutorial is about vegetation fires, so it keeps type 0.
+
+A filter can be set in two places, and the difference matters at this size. The filter of the attribute table hides
+rows that QGIS has already read. A filter on the **data provider** goes to the source: the rows left out are never
+read, never drawn and never seen by a tool.
+
+1. Right-click `firms_viirs_snpp_2019` and choose **Filter…**. The Query Builder opens.
+2. Type in the box at the bottom, or build it by double-clicking `type`, `=` and a value:
+
+```
+"type" = 0
+```
+
+3. Click **OK**.
+
+![The Query Builder of the VIIRS layer, with the filter "type" = 0.](images/02-query.png){fig-alt="The Query Builder, titled Set provider filter on firms_viirs_snpp_2019 (provider: delimitedtext). The Fields list is scrolled to its end, with type selected below satellite, instrument, confidence, version, bright_ti5, frp and daynight. Below are the operator buttons, and under Provider Specific Filter Expression the box holds the filter: the field type, equals, 0. The buttons at the bottom are OK, Test, Clear, Save, Load, Cancel and Help."}
+
+A filter icon appears next to the layer in the **Layers** panel. Right-click the layer and choose **Show Feature
+Count**: 180,850 (ledger L24). Every tool from now on sees only those.
+
+## 4. The kabupaten of every hotspot, once
+
+The question "which kabupaten is this hotspot in?" comes back in almost every chapter: per kabupaten counts in
+Chapter 7, the bulletin of Chapter 15, the checks of Chapter 18. Asked again each time, it costs again each time.
+Asked once and stored in a field, it costs a filter.
+
+**Processing > Toolbox**, **Vector general > Join attributes by location**:
+
+| Parameter | Value |
+|---|---|
+| **Join to features in** | `firms_viirs_snpp_2019` |
+| **Features they (geometric predicate)** | **are within** only |
+| **By comparing to** | `kabupaten` |
+| **Fields to add** | `kabupaten` only |
+| **Join type** | **Take attributes of the first matching feature only (one-to-one)** |
+| **Discard records which could not be joined** | not ticked |
+| **Joined layer** | `[Create temporary layer]` |
+
+![Join attributes by location: the kabupaten of each hotspot, keeping the hotspots outside the province.](images/02-join.png){fig-alt="The dialog of Join attributes by location. Join to features in: firms_viirs_snpp_2019 [EPSG:4326]. Features they (geometric predicate): only are within is ticked, among intersect, contain, equal, touch, overlap and cross. By comparing to: kabupaten [EPSG:9489]. Fields to add: kabupaten. Join type: Take attributes of the first matching feature only (one-to-one); Discard records which could not be joined is not ticked; Joined layer [Create temporary layer]. On the right, the help of the algorithm."}
+
+Click **Run**. The log says how many features were joined: 91,746 of 180,850 (ledger L24). The other 89,104 lie
+outside the province; with **Discard records…** unticked they stay, with NULL in `kabupaten`, which is what Chapter 11
+needs.
+
+The tool reprojects `kabupaten` to the CRS of the points on the fly, and its output keeps the CRS of its input,
+EPSG:4326. So save it into the GeoPackage in EPSG:9489: right-click the temporary layer `Joined layer`, **Export >
+Save Features As…**, **GeoPackage**, file `kalteng/data/kalteng.gpkg`, **Layer name** `hotspots_snpp`, **CRS**
+**EPSG:9489 - SRGI2013 / UTM zone 49S**. Remove the temporary layer and the CSV layer; rename the new one
+`hotspots_snpp`.
+
+A GeoPackage builds a spatial index for every layer it stores, so the new layer has one without asking. The file
+grows from 6.8 MB to 42.4 MB (ledger L24).
+
+![The season of 2019 around Kalimantan Tengah: every VIIRS detection of a vegetation fire, as a small red dot.](images/02-map.png){fig-alt="The QGIS window with the layers hotspots_snpp, kabupaten and provinsi. The map, in EPSG:9489, shows the kabupaten in a sand colour among pale grey neighbours, covered with thousands of small red dots. The dots are densest along the south coast of the province and in its south-east, and dense again in Kalimantan Barat to the west and Kalimantan Selatan to the south-east; the north of the province has few."}
+
+## 5. Counting three ways
+
+How many hotspots fell in Kalimantan Tengah? Three routes, each independent of the others.
+
+**By a filter.** The answer is stored now. Open the attribute table of `hotspots_snpp`, choose **Advanced Filter
+(Expression)** at the bottom left, and type:
+
+```
+"kabupaten" IS NOT NULL
+```
+
+The title bar of the table counts the features, and after the filter the ones it keeps: 91,746 of 180,850 (ledger
+L24). A filter on an attribute is quick: it reads one
+field.
+
+**By an expression, from the polygons.** This route does not use the stored field. Select `kabupaten`, open the field
+calculator, and preview:
+
+```
+sum(array_length(overlay_contains('hotspots_snpp', $id)))
+```
+
+`overlay_contains` lists the hotspots that one kabupaten contains, `array_length` counts them, and `sum` adds the
+counts of all 14 kabupaten. The preview says 91,746 after a few seconds (ledger L24).
+
+![The count by expression on the kabupaten: 91,746.](images/02-count.png){fig-alt="The Field Calculator on kabupaten. The expression box holds sum(array_length(overlay_contains('hotspots_snpp', $id))); Feature: 6201; Preview: 91746."}
+
+The same question asked from the other side is much slower. `overlay_within('kabupaten')` as a filter on
+`hotspots_snpp` gives the same 91,746, but it is evaluated once for each of the 180,850 points, not once for each of
+14 kabupaten; on the author's computer it took about 3.5 minutes against about 8 seconds (ledger L24). When
+an expression asks about two layers, let it run over the smaller one.
+
+To see the count per kabupaten, make the same expression a virtual field on `kabupaten`: name `n_snpp`, **Integer (32
+bit)**, expression `array_length(overlay_contains('hotspots_snpp', $id))`.
+
+![The hotspots of each kabupaten, by a virtual field.](images/02-kabupaten.png){fig-alt="The attribute table of kabupaten with the columns fid, kab_bps, kab_kemendagri, kabupaten and n_snpp, 14 rows from Kotawaringin Barat 5587, Kotawaringin Timur 13382 and Kapuas 14885 to Pulang Pisau 22312, Gunung Mas 1452, Barito Timur 694 and Murung Raya 1050."}
+
+| Kabupaten | Hotspots | Kabupaten | Hotspots |
+|---|---|---|---|
+| Pulang Pisau | 22,312 | Kotawaringin Barat | 5,587 |
+| Kapuas | 14,885 | Sukamara | 3,874 |
+| Kotawaringin Timur | 13,382 | Barito Selatan | 2,570 |
+| Kota Palangkaraya | 9,273 | Gunung Mas | 1,452 |
+| Seruyan | 9,228 | Murung Raya | 1,050 |
+| Katingan | 6,416 | Barito Timur | 694 |
+| | | Barito Utara | 568 |
+| | | Lamandau | 455 |
+
+Ledger L24. 24.3% of the province's detections fell in Pulang Pisau, which is 6.3% of its area (Chapter 1).
+Kota Palangkaraya, the smallest kabupaten, comes fourth. Chapter 7 asks what those places have in common.
+
+**By SQL.** A virtual layer is a query in SQLite's SQL over layers of the project, with the spatial functions of
+SpatiaLite. Choose **Layer > Add Layer > Add/Edit Virtual Layer…**. Layers of the project can be named directly in the query, so
+type in **Query**:
+
+```sql
+SELECT k.kabupaten, count(*) AS n
+FROM kabupaten AS k
+JOIN hotspots_snpp AS h
+  ON h._search_frame_ = k.geometry AND ST_Within(h.geometry, k.geometry)
+GROUP BY k.kabupaten
+ORDER BY n DESC
+```
+
+Click **Add**. The new layer `virtual_layer` is a table of 14 rows, the same counts as `n_snpp`, adding up to 91,746
+(ledger L24).
+
+![The virtual layer: hotspots per kabupaten by SQL.](images/02-virtual.png){fig-alt="The attribute table of virtual_layer with the columns kabupaten and n, 14 rows sorted from Pulang Pisau 22312, Kapuas 14885 and Kotawaringin Timur 13382 down to Barito Timur 694, Barito Utara 568 and Lamandau 455."}
+
+`h._search_frame_ = k.geometry` is not SQL that SQLite knows: it is how a virtual layer of QGIS is told to use the
+spatial index of `hotspots_snpp`, keeping only the points whose box meets the box of the kabupaten before
+`ST_Within` tests them exactly. Without that line the query tests every point against every kabupaten, 2.5 million
+pairs on complex polygons. On the author's computer it took about 70 seconds with the line and 22 minutes without it
+(ledger L24).
+
+## 6. How much of the year is the season?
+
+Chapter 1 set the season to July to November in the variables `season_start` and `season_end`. How much of the year
+does that keep? In the attribute table of `hotspots_snpp`, choose **Advanced Filter (Expression)** again and type:
+
+```
+"kabupaten" IS NOT NULL
+AND "acq_date" >= to_date(@season_start)
+AND "acq_date" <= to_date(@season_end)
+```
+
+91,263 of the province's 91,746 detections, 99.5% (ledger L24). Not in the Query Builder: a provider filter is
+handed to the GeoPackage's own SQL, which knows neither `to_date` nor `@season_start`, and the layer would show no
+feature at all (ledger L27). By month:
+
+| Month | Detections | Month | Detections |
+|---|---|---|---|
+| January to June | 338 | September | 63,370 |
+| July | 2,243 | October | 7,100 |
+| August | 10,683 | November | 7,867 |
+| | | December | 145 |
+
+Dates in UTC (ledger L24). September alone holds 69.1% of the year. The busiest day was 13 September 2019, with 6,346
+detections in one day, the week BMKG reported PM10 above 400 µg/m³ in Sampit (ledger L20, L24). The dates here are
+UTC dates; Chapter 3 shows why that is not quite the same as the day people lived.
+
+## 7. Check: the same count three ways
+
+| Route | Tool | Count |
+|---|---|---|
+| a field, filled once | Join attributes by location, then the filter `"kabupaten" IS NOT NULL` | 91,746 |
+| an expression from the polygons | `sum(array_length(overlay_contains('hotspots_snpp', $id)))` | 91,746 |
+| SQL | the virtual layer with `ST_Within` | 91,746 |
+
+The three agree, and so do their counts per kabupaten, kabupaten by kabupaten (ledger L24). They also agree with a
+count made outside QGIS for Chapter 1, with geopandas, on the unsimplified boundaries of BIG: 91,746 (ledger L23).
+
+If one route gives a different number, look first at what each counts. A point exactly on a boundary between two
+kabupaten is within neither by `ST_Within` and by `are within`; a hotspot counted twice would mean the join was set
+to one-to-many.
+
+## Checkpoint
+
+You are ready for Chapter 3 when all of these are true:
+
+1. `kalteng.gpkg` holds `hotspots_snpp`, 180,850 points in EPSG:9489, with a field `kabupaten`.
+2. `"kabupaten" IS NOT NULL` keeps 91,746 of them, and no point has `type` other than 0.
+3. `kabupaten` has a virtual field `n_snpp`, and its values add up to 91,746.
+4. The virtual layer gives the same 14 counts.
+5. The season filter with `@season_start` and `@season_end` keeps 91,263.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The CSV layer has no points on the map | **X field** and **Y field** swapped, or **No geometry** chosen | `longitude` is X, `latitude` is Y |
+| The points lie off West Africa | the layer was given a projected CRS | **Geometry CRS** EPSG:4326 |
+| **Filter…** is greyed out | the layer is in edit mode | leave edit mode first |
+| The join gives 0 joined features | the predicate is **contains** instead of **are within** | the points are within the kabupaten |
+| The join gives more rows than its input | the join type is one-to-many | **Take attributes of the first matching feature only** |
+| The virtual layer stays empty or is very slow | the `_search_frame_` line is missing or misspelt | copy the query as written |
+| `to_date(@season_start)` gives NULL | the variable is missing or misspelt | **Project > Properties > Variables** |
+
+## What comes next
+
+There is one layer of one sensor. Chapter 3 adds NOAA-20 and MODIS, and reads the fields this chapter passed over:
+how confident each detection is, whether it was day or night, what time it was in Palangka Raya, and how often two
+satellites saw the same fire.

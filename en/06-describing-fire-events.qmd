@@ -1,0 +1,184 @@
+---
+title: "Chapter 6: Describing fire events"
+glance:
+  build: "a layer `fire_events` in `kalteng.gpkg`: one polygon per fire event, 3,003 of them, with its first and last day, its length, its number of detections, its kabupaten and the area of its outline"
+  needs: "the project of Chapter 5"
+  time: "about 60 minutes"
+  level: "advanced"
+---
+
+# Chapter 6: Describing fire events
+
+Chapter 5 gave 160,244 detections a number, one of 3,003 fire events (ledger L28). An event is still a scatter of
+points spread over days. This chapter turns each event into one row of a table and one shape on the map: when it
+started and ended, how long it lasted, how many detections it had, where it was, and the outline of its detections.
+
+Then it builds the same table a second way, with SQL, and compares the two row by row. With 3,003 rows, nobody checks
+a table by reading it; a second route that must give the same numbers is the check.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- reduce many features to one per group with the Aggregate algorithm, choosing an aggregate for each field;
+- draw the outline of a group of points with Convex hull, and say what that outline is not;
+- compute lengths of time with date and interval expressions;
+- describe a set of events with a few numbers that do not hide the shape of their distribution;
+- build the same table with `GROUP BY` in a virtual layer and compare the two.
+
+## 1. One row per event
+
+Only the detections with an event go into the table. **Processing Toolbox > Vector selection > Extract by
+expression** on `viirs_events`, expression `"CLUSTER_ID" IS NOT NULL`, output kept as a temporary layer: 160,244
+points.
+
+**Processing Toolbox > Vector geometry > Aggregate** on that output. **Group by expression (NULL to group all
+features)**: `"CLUSTER_ID"`. The table **Aggregates** starts with one row per field of the input layer; the buttons to
+its right add a row, delete the selected rows and move them up or down. Make it hold these nine rows, setting **Source
+Expression**, **Aggregate Function**, **Name** and **Type** in each:
+
+| Source Expression | Aggregate Function | Name | Type |
+|---|---|---|---|
+| `"CLUSTER_ID"` | `first_value` | `event` | Integer (32 bit) |
+| `"fid"` | `count` | `n` | Integer (32 bit) |
+| `"t_utc"` | `minimum` | `t_start` | Date & Time |
+| `"t_utc"` | `maximum` | `t_end` | Date & Time |
+| `"date_wib"` | `minimum` | `first_day` | Date |
+| `"date_wib"` | `maximum` | `last_day` | Date |
+| `"date_wib"` | `count_distinct` | `days` | Integer (32 bit) |
+| `"kabupaten"` | `majority` | `kabupaten` | Text (string) |
+| `"kabupaten"` | `count_distinct` | `n_kab` | Integer (32 bit) |
+
+![The Aggregate dialog, with one aggregate per field of the event table.](images/06-aggregate.png){fig-alt="The Aggregate dialog. Input layer Matching features [EPSG:9489], Group by expression (NULL to group all features) CLUSTER_ID. The Aggregates table has columns Source Expression, Aggregate Function, Delimiter, Name, Type, Length and Precision, and nine rows: CLUSTER_ID first_value event Integer (32 bit); fid count n Integer (32 bit); t_utc minimum t_start and maximum t_end, both Date & Time; date_wib minimum first_day and maximum last_day, both Date; date_wib count_distinct days Integer (32 bit); kabupaten majority kabupaten Text (string); kabupaten count_distinct n_kab Integer (32 bit). Buttons to the right of the table add, delete and move rows. The output Aggregated is a temporary layer."}
+
+`majority` gives the kabupaten that most of the event's detections fell in; `n_kab` says in how many kabupaten its
+detections fell. Run it: 3,003 rows, one per event, in about 20 seconds (ledger L30).
+
+Each row's geometry is all its detections together, one multipoint. That is not yet a shape to look at.
+
+## 2. The outline of an event
+
+**Processing Toolbox > Vector geometry > Convex hull** on the aggregated layer. The convex hull is the smallest
+convex polygon around the points: a rubber band stretched around them. The algorithm adds two fields, `area` and
+`perimeter`, in the units of the layer's CRS, square metres and metres in EPSG:9489 (ledger L30). Save it into
+`kalteng.gpkg` as `fire_events`.
+
+![The fire events of the season as convex hulls.](images/06-events.png){fig-alt="The fire events of the season as convex hulls, orange outlines with a light orange fill, over the beige kabupaten of Kalimantan Tengah. Most hulls are small specks; the larger ones lie in the south, along the coast and in the south-east, where several large polygons overlap. The north has only scattered small hulls."}
+
+**What a hull is not.** It is not the burned area. It encloses the pixel centres of the detections and everything
+between them, burned or not, and it leaves out the parts of the edge pixels outside the centres. Chapter 9 compares
+the hulls with burn scars seen by Sentinel-2. Until then, call it what it is: the outline of the detections. The hulls of all 3,003 events add up to 7,383.62 km² (ledger L30), more than twice the
+3,177 km² that SiPongi recorded as burned in the province in 2019 (317,749 ha, ledger L22); hulls of events in the same
+place at different times can overlap.
+
+## 3. Length, size and growth
+
+Add three fields to `fire_events` with the Field Calculator.
+
+**Length in days**, `span_days`, **Integer (32 bit)**:
+
+```
+day("last_day" - "first_day") + 1
+```
+
+Subtracting one date from another gives an interval; `day()` gives its length in days. The `+ 1` counts both the first
+and the last day, so an event of one day has length 1. For the largest event, from 27 August to 3 October, this gives
+38 (ledger L30).
+
+**Area in km²**, `km2`, **Decimal number (real)**: `"area" / 1000000`.
+
+**Growth**, `km2_per_day`, **Decimal number (real)**:
+
+```
+round("area" / 1000000 / "span_days", 2)
+```
+
+![The attribute table of fire_events, largest events first.](images/06-table.png){fig-alt="The attribute table of fire_events sorted by n, largest first, showing the columns event, n, first_day, last_day, days, kabupaten, n_kab, span_days, km2 and km2_per_day. The first row is event 2139: 7439 detections, 8/27/19 to 10/3/19, 37 days with a detection, Pulang Pisau, 1 kabupaten, span 38 days, 198.54 km² and 5.22 km² per day. Next come event 572 in Kapuas (7132, 2 kabupaten, 294.72 km²), 2690 in Kota Palangkaraya (4680), 22 in Kotawaringin Barat (4439) and 653 in Pulang Pisau (4332, span 48 days)."}
+
+**The season in events.** The averages of skewed data mislead, so the table gives the median, the middle event, next
+to the extremes:
+
+| | Median | Largest |
+|---|---|---|
+| detections per event | 10 | 7,439 |
+| length (days, first to last WIB day) | 3 | 48 |
+| hull area | 0.45 km² | 294.7 km² |
+| growth | 0.21 km² per day | 9.1 km² per day |
+
+Ledger L30. The mean number of detections per event is 53.4, five times the median: a few very large events carry most
+of the detections. 588 events (19.6%) lasted one day; 347 lasted a week or more and 12 a month or more. 444 events had
+at least one day without a detection between their first and last day, which the 48-hour window of Chapter 5 allows.
+
+| Month of the first day | Events |
+|---|---|
+| July | 96 |
+| August | 442 |
+| September | 1,711 |
+| October | 449 |
+| November | 305 |
+
+Ledger L30. 57% of the events started in September, the month with 69% of the detections (ledger L24).
+
+**The largest event.** Event 2139 in Pulang Pisau: 7,439 detections from 27 August to 3 October, with a detection on 37
+of its 38 days, and a hull of 198.5 km² (ledger L30). Its hull on the first day, from only 5 detections, was already
+52.3 km²: those five lay far apart and were joined into one event by the detections of the days after. By 14 September
+its hull had reached 164.0 km². An event is a chain through space and time; its first points need not be close to each
+other.
+
+**Where.** By the kabupaten of most of their detections, Seruyan has the most events, 494, then Kapuas 472, Pulang
+Pisau 396 and Kotawaringin Timur 388 (ledger L30). Pulang Pisau had the most detections (Chapter 2) but fewer, larger
+events. Only 79 events had detections in more than one kabupaten.
+
+## 4. Check: the same table by SQL
+
+**Layer > Add Layer > Add/Edit Virtual Layer…**, with `viirs_events` as an embedded layer, **Layer name** `events_sql`:
+
+```sql
+SELECT CLUSTER_ID AS event,
+       count(*) AS n,
+       min(t_utc) AS t_start,
+       max(t_utc) AS t_end,
+       min(date_wib) AS first_day,
+       max(date_wib) AS last_day,
+       count(DISTINCT date_wib) AS days,
+       ST_Area(ST_ConvexHull(ST_Collect(geometry))) / 1000000 AS km2
+FROM viirs_events
+WHERE CLUSTER_ID IS NOT NULL
+GROUP BY CLUSTER_ID
+```
+
+![The event table by SQL.](images/06-sql.png){fig-alt="The attribute table of the virtual layer events_sql sorted by n, with the columns event, n, t_start, t_end, first_day, last_day, days and km2. The rows match the table of fire_events: event 2139 with 7439 detections, t_start 2019-08-26T17:51:00.000Z, t_end 2019-10-02T17:57:00.000Z, 2019-08-27 to 2019-10-03, 37 days and 198.54 km²; then 572, 2690, 22 and 653 with the same numbers as before. The times are shown as text in ISO form."}
+
+`ST_Collect` gathers the points of a group, `ST_ConvexHull` stretches the band around them, `ST_Area` measures it. The
+virtual layer has 3,003 rows. Compared event by event with `fire_events`, `n`, `days` and `km2` agree for every one
+(ledger L30), and `n` adds up to 160,244, the detections in an event in Chapter 5.
+
+One difference in form, not in content. The virtual layer gives `t_start` as text, `2019-08-26T17:51:00.000Z`, where
+`fire_events` holds a date and time, because SQLite has no type for date and time and a virtual layer does not guess
+one for a computed column (ledger L30). The same holds for `first_day` and `last_day`. To use them in an expression,
+wrap them in `to_datetime()` or `to_date()`.
+
+To compare the two tables without reading them, preview the same aggregates on both: `count("event")` 3,003,
+`sum("n")` 160,244 and `sum("km2")` 7,383.62 on each (ledger L30).
+
+## Checkpoint
+
+You are ready for Chapter 7 when all of these are true:
+
+1. `kalteng.gpkg` holds `fire_events`, 3,003 polygons in EPSG:9489.
+2. `sum("n")` on `fire_events` is 160,244.
+3. Event 2139 has `n` 7,439, `span_days` 38 and `km2` 198.5.
+4. The virtual layer gives the same `n`, `days` and `km2` for every event.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Aggregate gives one row | **Group by expression** left at `NULL` | `"CLUSTER_ID"` |
+| Aggregate gives one more row than there are events | noise went in, as an event with `CLUSTER_ID` NULL | extract `"CLUSTER_ID" IS NOT NULL` first |
+| `area` is tiny, like 0.0002 | the layer is in degrees | EPSG:9489 |
+| `span_days` is NULL | `first_day` or `last_day` was made as text | type **Date** in Aggregate |
+| `t_start` in the virtual layer does not compare with a date | it is text | `to_datetime("t_start")` |
+
+## What comes next
+
+Fire events now have a place, a time and a size. Chapter 7 asks what they burned in: how many events and detections
+fell on peat, by kabupaten, with the peat map prepared for overlay at this scale.

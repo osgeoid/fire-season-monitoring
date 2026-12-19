@@ -1,0 +1,237 @@
+---
+title: "Bab 4: Titik panas dari waktu ke waktu"
+glance:
+  build: "`hotspots_snpp` yang digerakkan temporal controller hari demi hari dalam WIB, animasi musim, raster kernel density, dan layer `hex_day` berisi heksagon yang dihitung per hari"
+  needs: "proyek dari Bab 3"
+  time: "sekitar 75 menit"
+  level: "lanjut"
+translated-from: 65d63809bdd8
+---
+
+# Bab 4: Titik panas dari waktu ke waktu
+
+Peta Bab 2 menaruh setahun penuh di satu lembar: 91.746 titik merah, tanpa apa pun yang menunjukkan bahwa titik-titik
+di selatan datang pada September dan yang di utara pada Maret. Bab ini mengembalikan waktu kepada peta itu. Bab ini
+memutar musim hari demi hari dengan temporal controller, mengekspornya sebagai animasi, lalu mengubah titik-titik
+menjadi sesuatu yang dapat dibandingkan pembaca dari hari ke hari: kepadatan, yang dihaluskan di atas sebuah raster atau
+dihitung dalam heksagon.
+
+Setiap hari di sini adalah hari dalam WIB, dari field `date_wib` Bab 3. Pilihan itu bertemu lagi dengan jebakan zona
+waktu, kali ini di controller itu sendiri, dan bagian 2 menunjukkan di mana.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menjadikan sebuah layer temporal dari sebuah field tanggal, dan menyebutkan fitur mana yang ditampilkan sebuah frame;
+- mengatur rentang dan langkah temporal controller, dengan mengetahui dalam zona waktu apa controller menampilkannya;
+- mengekspor satu musim sebagai rangkaian gambar peta;
+- merender titik sebagai heatmap, dan menyebutkan mengapa heatmap adalah gambar, bukan ukuran;
+- membuat raster kernel density yang nilainya adalah deteksi per km², dan memeriksa bahwa raster itu memuat setiap
+  deteksi;
+- menghitung titik per heksagon dan per hari, dan menganimasikan hasilnya.
+
+## 1. Layer yang mengetahui waktunya
+
+Pertahankan provinsi saja: beri `hotspots_snpp` filter provider `"kabupaten" IS NOT NULL` (klik kanan > **Filter…**),
+seperti di Bab 2.
+
+Buka **Layer Properties > Temporal** dan centang **Dynamic Temporal Control**:
+
+- **Configuration**: **Single Field with Date/Time**;
+- **Limits**: **Include Start, Exclude End (default)**;
+- **Field**: `date_wib`;
+- **Event duration**: 1.00 **Days**;
+- **Accumulate features over time**: tidak dicentang.
+
+![Halaman Temporal hotspots_snpp: setiap deteksi berlangsung satu hari sejak date_wib-nya.](images/04-temporal.png){fig-alt="Halaman Temporal pada layer properties hotspots_snpp, dengan Dynamic Temporal Control tercentang. Configuration adalah Single Field with Date/Time dan Limits adalah Include Start, Exclude End (default). Teks bantuan menyebutkan bahwa sebuah fitur dirender bila nilai field-nya jatuh dalam rentang temporal peta, dari Field ≤ t < Field + duration. Field adalah date_wib, Event duration 1.00 Days, dan Accumulate features over time tidak tercentang."}
+
+Halaman itu menyebutkan artinya: sebuah fitur digambar bila nilai field-nya ≤ t < nilai field + durasi. Setiap deteksi
+ditampilkan sepanjang hari WIB-nya, dan tidak pada hari lain. Ikon jam kini muncul di samping layer di panel Layers.
+
+## 2. Temporal controller
+
+Buka panel **Temporal Controller** dengan tombol jam di bilah alat. Klik tombol ketiga di panel itu, **Animated
+temporal navigation**. Atur:
+
+- **Animation range**: `2019-07-01 00:00:00` **to** `2019-12-01 00:00:00`;
+- **Step**: 1.000 **days**.
+
+Rentang dari 1 Juli sampai 1 Desember dengan langkah satu hari memiliki 153 frame, satu per hari musim (ledger L27).
+Seret slider, atau gunakan tombol-tombolnya, ke frame `2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00`.
+
+![Temporal controller pada 14 September 2019.](images/04-controller.png){fig-alt="QGIS dengan panel Temporal Controller di atas peta. Navigasi animasi aktif, frame saat ini terbaca 2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00, slider sedikit melewati bagian tengah, rentang animasi 2019-07-01 00:00:00 sampai 2019-12-01 00:00:00, dan langkahnya 1.000 days. Peta menampilkan deteksi hotspots_snpp pada hari WIB itu sebagai titik merah di atas kabupaten berwarna krem: rapat di selatan dan tenggara, tersebar di tengah, dan hampir tidak ada di utara. Di panel Layers, hotspots_snpp memiliki ikon jam."}
+
+**Periksa frame-nya.** Buka tabel atribut `hotspots_snpp` dan pilih **Show Features Visible on Map** di kiri bawah.
+Tabel itu mengikuti controller: pada frame 14 September tabel memiliki 6.505 baris (ledger L27), hitungan hari WIB itu
+di Bab 3. Pindah ke hari lain dan tabel ikut berubah.
+
+**Jangan tekan Set to Full Range.** Tombol di samping rentang itu mengambil tanggal pertama dan terakhir layer. Di
+komputer penulis, yang diatur ke WIB, tombol itu membuat rentang dimulai pada `2019-01-03 17:00:00`, dan setiap frame kemudian mencakup pukul 17.00 sampai 17.00: frame 14 September menampilkan 8.094 deteksi, yaitu deteksi 14 **dan**
+15 September (ledger L27).
+
+Mengapa 17.00? Kedua kotak rentang itu memuat waktu dalam UTC, meskipun tidak menyebutkannya. Tanggal seperti 4 Januari
+adalah tengah malam dalam waktu komputer itu sendiri, dan tengah malam WIB adalah pukul 17.00 UTC sehari sebelumnya.
+Saat Anda mengetik rentangnya, Anda mengetik tengah malam, dan dengan field tanggal setiap frame kemudian mencakup satu
+tanggal. Apa yang diisi tombol itu bergantung pada zona waktu komputer; apa yang Anda ketik tidak. Inilah pelajaran
+Bab 3 sekali lagi: ketahui jam mana yang dipakai sebuah waktu.
+
+**Akumulasi.** Centang **Accumulate features over time** di halaman Temporal dan setiap frame menampilkan semua deteksi
+dari awal rentang sampai akhir frame: 48.201 sampai akhir 14 September (ledger L27). Hapus lagi centangnya untuk sisa
+bab ini.
+
+## 3. Musim sebagai animasi
+
+Tombol terakhir controller, **Export Animation**, membuka **Export Map Animation**, yang menulis satu gambar per frame.
+Isi **Template** seperti `kalteng####.png`, dengan `####` menjadi nomor frame, dan sebuah **Output directory**. Di bawah
+**Map Settings**, **Extent** mengambil tampilan peta saat ini; **Map Canvas Extent** mengembalikannya ke tampilan itu
+jika Anda telah mengubahnya, dan **Output width** serta **Output height** mengatur ukuran setiap gambar. Di bawah
+**Temporal Settings**, **Range** dan **Step (frame length)** berasal dari controller: 2019-07-01 sampai 2019-12-01
+dengan langkah satu hari. **Save** menulis satu gambar untuk masing-masing dari 153 frame.
+
+![Dialog Export Animation.](images/04-export.png){fig-alt="Dialog Export Map Animation. Template adalah kalteng####.png dan Output directory kosong. Di bawah Map Settings, grup Extent (current: map view) memberi koordinat North, West, East, dan South, dengan tombol untuk menghitungnya dari sebuah layer, peta layout, atau bookmark, Map Canvas Extent, dan Draw on Canvas. Output width 1098 px, Output height 539 px, dan Draw active decorations tercentang. Di bawah Temporal Settings, Range 2019-07-01 00:00:00 sampai 2019-12-01 00:00:00, Step (frame length) 1.000 days, dan Cumulative range tidak tercentang. Tombol Save, Cancel, dan Help."}
+
+QGIS menulis gambar, bukan video. Menggabungkannya menjadi video atau GIF animasi membutuhkan program lain; gambar-gambar
+itu adalah bagian pekerjaan yang terbuka dan tanpa kehilangan kualitas (lossless), dan Bab 14 membuatnya tanpa membuka
+QGIS.
+
+Sebelum mengekspor, tambahkan tanggal ke peta: **View > Decorations > Title Label…**, teks
+`[% format_date(@map_start_time, 'd MMMM yyyy') %]`. `@map_start_time` adalah awal frame yang sedang digambar (ledger
+L27), sehingga setiap gambar menampilkan harinya sendiri, jika **Draw active decorations** dicentang di dialog ekspor.
+
+## 4. Heatmap: kepadatan sebagai gambar
+
+Titik-titik yang saling bertumpuk menyembunyikan berapa banyak jumlahnya. Pada 14 September, 6.505 deteksi jatuh di
+area seluas beberapa ratus kilometer persegi; di peta, deteksi-deteksi itu hanya tampak sebagai beberapa noda merah.
+
+Matikan controller (tombol pertama, **Turn off temporal navigation**). Sisa bab ini hanya bekerja pada musim, sebagai
+layer tersendiri: **Processing Toolbox > Vector selection > Extract by expression** pada `hotspots_snpp`, dengan
+
+```
+"kabupaten" IS NOT NULL
+AND "date_wib" >= to_date(@season_start)
+AND "date_wib" <= to_date(@season_end)
+```
+
+dan output-nya dibiarkan sebagai layer sementara bernama `snpp_season`: 91.256 titik, musim menurut tanggal WIB (ledger
+L27). Filter provider `hotspots_snpp` tidak dapat melakukannya: seperti diperingatkan Bab 2, SQL milik GeoPackage tidak
+mengenal `to_date` maupun `@season_start`, dan layer tidak akan menampilkan apa pun.
+
+Sembunyikan `hotspots_snpp`. Di **Symbology** `snpp_season`, pilih **Heatmap** sebagai ganti Single Symbol, **Radius**
+5000 **Map Units**, dan gradasi warna dari merah terang ke merah tua. Edit gradasinya agar warna pertamanya sepenuhnya
+transparan: jika tidak, warna untuk nol dicat di seluruh kanvas dan menutupi peta di bawahnya.
+
+![Musim sebagai heatmap dengan radius 5 km.](images/04-heatmap.png){fig-alt="QGIS dengan temporal controller yang menampilkan Temporal navigation disabled. Di atas kabupaten Kalimantan Tengah yang berwarna krem, snpp_season digambar sebagai heatmap: bayangan merah samar di sebagian besar wilayah selatan provinsi, dan beberapa bercak merah tua, yang tergelap di tenggara. Legenda snpp_season adalah gradasi dari Minimum ke Maximum, putih ke merah tua."}
+
+Renderer heatmap menggambar, di sekitar setiap titik, sebuah gundukan yang memudar hingga nol pada jarak 5 km,
+menjumlahkan gundukan-gundukan itu, dan mewarnai jumlahnya. Renderer ini cepat dan hasilnya tampak benar. Tetapi ini
+adalah cara menggambar, bukan layer: tidak ada nilai yang dapat Anda kueri, dan warnanya diregangkan menurut apa pun
+yang ada di layar, sehingga tempat yang sama mendapat warna lain saat Anda mengubah zoom. Isi radius dalam **Map
+Units**: dalam milimeter, gundukan itu akan berukuran tetap di layar dan mencakup jarak yang berbeda di permukaan bumi
+pada setiap skala.
+
+## 5. Kernel density: kepadatan sebagai ukuran
+
+**Processing Toolbox > Interpolation > Heatmap (Kernel Density Estimation)** melakukan penjumlahan yang sama, tetapi ke
+dalam raster yang memiliki nilai:
+
+- **Point layer**: `snpp_season` (91.256 titik);
+- **Radius**: 5000 meters;
+- **Output raster size**: **Pixel size X** dan **Y** 500;
+- di bawah **Advanced Parameters**, **Kernel shape** Quartic dan **Output value scaling** **Scaled**.
+
+![Dialog Kernel Density.](images/04-kde.png){fig-alt="Dialog Heatmap (Kernel Density Estimation). Point layer snpp_season [EPSG:9489], Radius 5000.000000 meters, dan di bawah Output raster size Rows 900, Columns 1141, Pixel size X 500.000000, dan Pixel size Y 500.000000. Advanced Parameters dalam keadaan tertutup. Output Heatmap disimpan ke file sementara. Panel bantuan di kanan menjelaskan algoritmenya."}
+
+Simpan ke folder proyek sebagai `heatmap_snpp_season.tif` dan beri gaya **Singleband pseudocolor**: **Min** 0.000001,
+**Max** nilai maksimum layer, gradasi kuning ke merah, dan **Clip out of range values** dicentang, sehingga sel di bawah
+satu deteksi per km² tidak digambar.
+
+![Kernel density musim, deteksi per m².](images/04-kde-map.png){fig-alt="Raster kernel density heatmap_snpp_season di atas kabupaten berwarna krem, diwarnai dari kuning pada 0.000001 sampai merah pada 0.000054, dengan sel di bawah minimum tidak digambar. Bercak kuning tersebar di bagian selatan provinsi, dan titik-titik paling merah terletak di tenggara dan di dekat pantai selatan. Temporal controller dinonaktifkan."}
+
+**Apa arti nilainya.** Dengan **Scaled**, gundukan setiap titik memiliki volume 1: gundukan itu menyebarkan satu
+deteksi ke lingkaran 5 km di sekitarnya. Nilai sebuah sel kemudian adalah deteksi per meter persegi, dan sel tertinggi,
+0,0000539, adalah 53,9 deteksi per km² (ledger L27). Dengan **Raw**, setiap gundukan bernilai 1 di pusatnya dan
+volumenya π r² / 3, sekitar 26,2 km² untuk 5 km: nilainya adalah jumlah bobot, tanpa satuan.
+
+**Pemeriksaan: raster memuat setiap deteksi.** Jika setiap gundukan memiliki volume 1, jumlah semua sel dikali luas satu
+sel harus sama dengan jumlah titik. **Processing Toolbox > Raster analysis > Raster layer statistics** memberi jumlah
+sel; dikali 250.000 m² (500 m × 500 m) hasilnya 91.256,0, tepat jumlah deteksi musim itu (ledger L27). Hal yang sama
+berlaku pada radius 10 km dan pada piksel 250 m: penskalaan mempertahankan totalnya, dan radius hanya menentukan seberapa
+jauh setiap deteksi disebarkan.
+
+## 6. Heksagon per hari
+
+Raster menghaluskan. Kadang yang dibutuhkan justru sebuah hitungan: berapa deteksi yang jatuh di sepotong lahan ini pada
+hari ini. Heksagon adalah potongan yang baik: semuanya berukuran sama, masing-masing dengan enam tetangga pada jarak yang
+sama.
+
+**Processing Toolbox > Vector creation > Create grid**: **Grid type** Hexagon (Polygon), **Grid extent** dari layer
+`kabupaten`, **Horizontal spacing** dan **Vertical spacing** 5000 meters, **Grid CRS** EPSG:9489.
+
+![Dialog Create grid.](images/04-grid.png){fig-alt="Dialog Create grid. Grid type Hexagon (Polygon), Grid extent 470287.9625,1040149.3993,9608367.1891,10087635.8581 [EPSG:9489], Horizontal spacing dan Vertical spacing 5000.000000 meters, kedua overlay 0, Grid CRS EPSG:9489 - SRGI2013 / UTM zone 49S, dan output Grid sebagai layer sementara."}
+
+Grid ini memiliki 12.672 heksagon di atas extent provinsi, masing-masing selebar 5.774 m, setinggi 5.000 m, dan seluas
+21,65 km² (ledger L27). Pertahankan yang menyentuh provinsi: **Extract by location**, **intersect** `kabupaten`, 7.402
+heksagon. Lalu, sesuai pelajaran Bab 2, jawab pertanyaan spasialnya sekali dan simpan jawabannya:
+
+1. **Join attributes by location**: `snpp_season` **are within** heksagon-heksagon itu, **Fields to add** `id`,
+   **Joined field prefix** `hex_`. Masing-masing dari 91.256 titik mendapat sebuah `hex_id`. Ini langkah paling lambat
+   di bab ini, sekitar dua menit (ledger L27).
+2. **Statistics by categories** pada titik-titik hasil join, **Field(s) with categories** `hex_id` **dan** `date_wib`:
+   satu baris per heksagon dan hari, 18.519 baris, dengan `count` yang berjumlah 91.256.
+3. **Vector general > Join attributes by field value**: **Input layer** heksagon-heksagon itu, **Table field** `id`,
+   **Input layer 2** tabel statistiknya, **Table field 2** `hex_id`, **Layer 2 fields to copy** `date_wib` dan `count`,
+   **Join type** **Create separate feature for each matching feature (one-to-many)**, **Discard records which could
+   not be joined** dicentang. Simpan ke `kalteng.gpkg` sebagai `hex_day`.
+
+`hex_day` memiliki 18.519 poligon, satu heksagon untuk setiap hari heksagon itu memiliki deteksi (ledger L27). Jadikan
+layer ini temporal persis seperti di bagian 1 (field `date_wib`, 1 hari), beri gaya **Graduated** pada `count`, dan
+nyalakan lagi controller.
+
+![Heksagon 5 km pada 14 September 2019.](images/04-hex.png){fig-alt="Temporal controller pada frame 2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00, dengan rentang animasi 2019-07-01 00:00:00 sampai 2019-12-01 00:00:00 dan langkah 1 hari. Peta menampilkan heksagon hex_day yang memiliki deteksi pada hari itu, di atas kabupaten, dalam lima kelas dari 1 - 5 berwarna kuning pucat sampai 105 - 185 berwarna merah tua. Sebagian besar pucat dan tersebar di selatan dan tengah; yang merah tua berkelompok di tenggara."}
+
+Pada 14 September, 689 heksagon memiliki deteksi, dan jumlahnya 6.505; yang tersibuk memuat 185 deteksi dalam satu hari
+(ledger L27). Sepanjang musim, 3.044 dari 7.402 heksagon memiliki setidaknya satu deteksi.
+
+Hanya langkah pertama yang lambat: itulah pertanyaan spasialnya. Setelah setiap titik memuat `hex_id`-nya, Statistics
+by categories dan Join attributes by field value masing-masing selesai dalam waktu kurang dari satu detik (ledger L27),
+karena keduanya hanya membandingkan nilai.
+
+## 7. Pemeriksaan: frame dibandingkan dengan hari
+
+| Jalur | 14 September | Musim |
+|---|---|---|
+| frame controller, Show Features Visible on Map | 6.505 | 91.256 dalam 153 frame |
+| Statistics by categories pada `date_wib` (Bab 3), Juli sampai November | 6.505 | 91.256 |
+| `hex_day`, jumlah `count` | 6.505 | 91.256 |
+| kernel density, jumlah × luas sel | | 91.256,0 |
+
+Ledger L27. Untuk setiap hari dari 153 hari itu, frame menampilkan deteksi sebanyak yang dihitung Bab 3 untuk tanggal
+WIB tersebut; tidak ada hari yang berbeda.
+
+## Checkpoint
+
+Anda siap untuk Bab 5 bila semua hal ini benar:
+
+1. `hotspots_snpp` bersifat temporal pada `date_wib` dengan durasi 1 hari.
+2. Controller mencakup rentang dari `2019-07-01 00:00:00` sampai `2019-12-01 00:00:00` dengan langkah 1 hari: 153 frame.
+3. Pada frame 14 September, Show Features Visible on Map memberi 6.505 baris.
+4. `heatmap_snpp_season.tif`, dijumlahkan dan dikalikan 250.000, memberi 91.256.
+5. `kalteng.gpkg` memuat `hex_day`, 18.519 poligon yang `count`-nya berjumlah 91.256.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Setiap frame menampilkan dua hari | rentang dimulai pukul 17.00, misalnya setelah **Set to Full Range** | ketik `00:00:00` di kedua kotak |
+| Peta menampilkan semuanya di setiap frame | controller dalam mode rentang tetap, atau layer tidak temporal | **Animated temporal navigation**; **Dynamic Temporal Control** |
+| Heatmap berubah warna saat zoom diubah | memang begitulah cara kerja renderer itu | gunakan raster kernel density untuk membandingkan |
+| Gundukan heatmap sangat kecil | **Radius** dalam milimeter | **Map Units** |
+| Jumlah kernel density × 250.000 memberi sekitar 2,4 × 10¹², bukan 91.256 | **Output value scaling** Raw | **Scaled** |
+| `snpp_season` kosong, atau filter musim tidak menampilkan satu fitur pun | filter dipasang di Query Builder | **Extract by expression** |
+| `hex_day` memiliki 7.402 fitur | join-nya one-to-one | one-to-many |
+| Title label menampilkan `@map_start_time` apa adanya | teksnya tidak memiliki `[% %]` | `[% format_date(@map_start_time, 'd MMMM yyyy') %]` |
+
+## Selanjutnya
+
+Peta kini bergerak sepanjang musim, dan heksagon-heksagon menunjukkan di mana kebakaran terjadi hari demi hari. Bab 5
+mengajukan pertanyaan lain atas deteksi yang sama: deteksi mana yang termasuk satu kebakaran, dan berapa banyak kebakaran
+yang terjadi.

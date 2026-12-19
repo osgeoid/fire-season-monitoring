@@ -1,0 +1,354 @@
+---
+title: "Bab 3: Apa itu titik panas"
+glance:
+  build: "layer `hotspots_noaa20` dan `hotspots_modis` di samping `hotspots_snpp`, ketiganya dengan saat lintasan dalam UTC serta tanggal dan jam dalam WIB, dan hitungan per hari yang dibuat dengan dua cara"
+  needs: "proyek dari Bab 2"
+  time: "sekitar 75 menit"
+  level: "lanjut"
+translated-from: 875c02a02b5c
+---
+
+# Bab 3: Apa itu titik panas
+
+Bab 2 menghitung 91.746 titik merah dan tidak menanyakan apa pun tentangnya selain di mana titik-titik itu jatuh.
+Sebuah titik bukan api. Titik itu adalah pusat piksel tempat sebuah sensor melihat sesuatu yang lebih panas daripada
+sekelilingnya, pada satu saat, dari orbit (ledger L16). Seberapa besar piksel itu, seberapa yakin algoritmenya, apakah
+siang atau malam, dan pukul berapa saat itu di permukaan bumi, semuanya ada di field-field yang dilewati Bab 2.
+
+Bab ini membaca field-field itu untuk tiga sensor berdampingan: VIIRS di Suomi NPP, VIIRS di NOAA-20, dan MODIS di
+Aqua dan Terra. Di tengah jalan, bab ini bertemu dengan satu-satunya jebakan dalam tutorial ini yang memberi jawaban
+salah tanpa pesan galat: zona waktu.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menyebutkan apa yang diwakili satu titik panas di permukaan bumi, dan menggambarnya dalam ukuran sebenarnya;
+- membandingkan tingkat keyakinan deteksi VIIRS dan MODIS, yang ditulis dengan cara berbeda;
+- mengubah tanggal dan waktu UTC sebuah lintasan menjadi tanggal dan jam dalam WIB yang sama di setiap komputer;
+- menjelaskan mengapa field datetime di GeoPackage dapat berubah menurut zona waktu komputer yang menulisnya;
+- menemukan kebakaran yang sama yang terlihat oleh dua satelit, dan menyebutkan mengapa tetangga terdekat tidak selalu
+  yang benar;
+- menghitung per hari dengan Statistics by categories dan dengan virtual layer, dan memeriksa yang satu dengan yang lain.
+
+## 1. Dua sensor lagi
+
+Muat `firms_viirs_noaa20_2019.csv` dan `firms_modis_2019.csv` persis seperti Bab 2 memuat file S-NPP:
+**Layer > Add Layer > Add Delimited Text Layer…**, X field `longitude`, Y field `latitude`, **Geometry CRS**
+EPSG:4326, **Use spatial index** tercentang. Beri masing-masing filter provider `"type" = 0`, jalankan **Join
+attributes by location** terhadap `kabupaten` dengan **are within** dan one-to-one, dan simpan hasilnya ke
+`kalteng.gpkg` sebagai `hotspots_noaa20` dan `hotspots_modis`, dalam EPSG:9489. Lalu hapus kedua layer CSV.
+
+| Layer | Sensor | Baris dengan `type` 0 | Di provinsi |
+|---|---|---|---|
+| `hotspots_snpp` | VIIRS di Suomi NPP | 180.850 | 91.746 |
+| `hotspots_noaa20` | VIIRS di NOAA-20 | 177.103 | 90.630 |
+| `hotspots_modis` | MODIS di Aqua dan Terra | 39.627 | 19.295 |
+
+Hitungan dari ledger L3 dan L25. Kedua sensor VIIRS adalah instrumen yang sama di dua satelit yang melintas dengan
+selang sekitar 50 menit (ledger L16), dan keduanya melihat jumlah kebakaran yang hampir sama. MODIS melihat sekitar
+seperlimanya. Bagian berikutnya menunjukkan alasannya.
+
+## 2. Seberapa besar sebuah titik panas?
+
+FIRMS memberi ukuran setiap piksel dalam dua field: `scan`, melintang terhadap jalur satelit, dan `track`, sepanjang
+jalur itu (ledger L26). Lebar piksel VIIRS sekitar 375 m tepat di bawah satelit dan piksel MODIS sekitar 1 km, dan
+keduanya membesar ke arah tepi sapuan, tempat sensor memandang permukaan bumi secara miring.
+
+Buka kalkulator field pada `hotspots_snpp`, centang **Create virtual field**, beri nama `px_km2`, tipe **Decimal number
+(real)**, ekspresi:
+
+```
+"scan" * "track"
+```
+
+Lakukan hal yang sama pada `hotspots_modis`. Field-field itu dalam kilometer (ledger L26), jadi `px_km2` adalah luas
+piksel dalam km².
+
+| Sensor | Terkecil | Median | Terbesar |
+|---|---|---|---|
+| VIIRS (S-NPP) | 0,137 km² | 0,198 km² | 0,624 km² |
+| MODIS | 1,000 km² | 1,320 km² | 9,600 km² |
+
+Ledger L25, deteksi di provinsi. Piksel MODIS yang umum mencakup permukaan seluas enam atau tujuh piksel VIIRS, dan di
+tepi sapuannya satu piksel MODIS mencakup hampir 10 km². Api seluas 1.000 m², yang dapat dideteksi MODIS (ledger L16),
+mengisi kurang dari seperseribu piksel MODIS median: titik itu berarti "ada api di suatu tempat di sini", tidak pernah
+"apinya di sini".
+
+Untuk melihatnya, gambar setiap titik sebagai pikselnya. Di **Layer Properties > Symbology** setiap layer, pilih
+**Simple Marker**, bentuk persegi, dan atur **Size** dalam **Map Units**, bukan milimeter: 375 untuk kedua layer VIIRS
+dan 1000 untuk MODIS, MODIS tanpa isian. Filter ketiganya pada satu hari, `"date_wib" = '2019-09-13'` (field ini dibuat
+di bagian 5; kembalilah ke langkah ini setelahnya), dan perbesar ke sebuah kebakaran.
+
+![Satu kebakaran pada 13 September 2019, sebagaimana dilihat tiga sensor.](images/03-fire.png){fig-alt="Jendela QGIS dengan layer hotspots_modis, hotspots_noaa20, hotspots_snpp, kabupaten, dan provinsi, dengan provinsi dimatikan. Peta, pada skala 1:60740 dalam EPSG:9489, menampilkan sebuah kabupaten berwarna pasir yang dilintasi garis batas tipis di sebelah kiri. Di atasnya terdapat ratusan persegi kecil yang tembus pandang, merah untuk S-NPP dan biru untuk NOAA-20, dalam gugus-gugus memanjang dari atas ke bawah tampilan, saling bertumpang tindih tetapi tidak berjajar. Persegi yang lebih besar dengan garis tepi oranye, yaitu piksel MODIS, tersebar di atas gugus-gugus itu, masing-masing beberapa kali ukuran persegi kecil; beberapa persegi oranye terpisah tanpa persegi kecil di dalamnya."}
+
+Tampilan ini berukuran 18 km kali 12 km di Kapuas, di sekitar kotak 10 km yang memiliki deteksi S-NPP pada 13 September
+(WIB) lebih banyak daripada kotak lain mana pun di provinsi, yaitu 210 (ledger L25). Di dalamnya ada 251 persegi S-NPP
+berwarna merah, 212 persegi NOAA-20 berwarna biru, dan 29 persegi MODIS dengan garis tepi oranye. Persegi VIIRS dari
+kedua satelit bertumpang tindih tetapi tidak berimpit: piksel-pikselnya tidak jatuh pada satu grid. Setiap persegi
+MODIS mencakup beberapa persegi VIIRS, dan sebagian persegi MODIS sama sekali tidak memuat persegi VIIRS. Yang tampak
+seperti satu garis depan api, bagi sensor, adalah beberapa ratus piksel terpisah, masing-masing "panas di suatu tempat
+di dalamnya".
+
+## 3. Seberapa yakin sensornya?
+
+Buka tabel atribut `hotspots_snpp` dan `hotspots_modis`, lalu bandingkan kolom `confidence`. VIIRS menulis sebuah
+huruf: `l` rendah (low), `n` nominal, `h` tinggi (high). MODIS menulis angka dari 0 sampai 100. Panduan pengguna MODIS
+mengelompokkan angka-angka itu ke dalam tiga kelas yang sama: di bawah 30 rendah, 30 sampai di bawah 80 nominal, 80 ke
+atas tinggi (ledger L17).
+
+Untuk menyandingkan keduanya, beri `hotspots_modis` sebuah field berisi huruf itu. Kalkulator field, **Create a new
+field**, nama `conf_class`, tipe **Text (string)**, ekspresi:
+
+```
+CASE
+  WHEN "confidence" < 30 THEN 'l'
+  WHEN "confidence" < 80 THEN 'n'
+  ELSE 'h'
+END
+```
+
+![Angka keyakinan MODIS dijadikan kelas dengan CASE.](images/03-classes.png){fig-alt="Field Calculator pada hotspots_modis. Create a new field tercentang, Output field name conf_class, Output field type Text (string). Kotak ekspresi memuat sebuah CASE dengan WHEN confidence di bawah 30 THEN 'l', WHEN confidence di bawah 80 THEN 'n', ELSE 'h', END. Feature: Aqua; Preview: 'n'."}
+
+`CASE` menguji baris-baris `WHEN`-nya secara berurutan dan berhenti pada baris pertama yang benar, jadi baris kedua
+tidak perlu menyebutkan `"confidence" >= 30`.
+
+| Sensor | Rendah | Nominal | Tinggi |
+|---|---|---|---|
+| VIIRS (S-NPP) | 3.890 (4,2%) | 84.206 (91,8%) | 3.650 (4,0%) |
+| VIIRS (NOAA-20) | 3.186 (3,5%) | 84.089 (92,8%) | 3.355 (3,7%) |
+| MODIS | 1.589 (8,2%) | 10.358 (53,7%) | 7.348 (38,1%) |
+
+Ledger L25. Kelas-kelasnya bernama sama tetapi tidak berarti sama. Untuk VIIRS, nominal berarti anomali suhu yang jelas
+dan tinggi berarti piksel jenuh, yang terlalu panas untuk diukur sensor; rendah hanya diberikan pada siang hari, ketika
+kilau matahari (sun glint) dapat menyerupai api (ledger L17). Dalam file-file tutorial ini tidak ada deteksi malam
+VIIRS yang rendah (ledger L26). Untuk MODIS, angkanya berasal dari serangkaian uji yang berbeda dalam algoritme yang
+berbeda (ledger L17), dan kelas-kelasnya membagi deteksi dengan cara yang cukup berbeda, seperti ditunjukkan tabel.
+
+Jadi jangan memfilter VIIRS dan MODIS dengan satu aturan seperti "hanya tinggi". Bab 2 mempertahankan setiap kelas, dan
+tutorial ini terus melakukannya kecuali sebuah bab menyebutkan sensor mana yang difilternya dan mengapa.
+
+## 4. Siang, malam, dan jam lintasan
+
+Field `daynight` berisi `D` atau `N` (ledger L17). Hitung keduanya dengan filter seperti
+`"kabupaten" IS NOT NULL AND "daynight" = 'N'`:
+
+| Sensor | Siang | Malam |
+|---|---|---|
+| VIIRS (S-NPP) | 43.961 | 47.785 |
+| VIIRS (NOAA-20) | 41.356 | 49.274 |
+| MODIS | 10.226 | 9.069 |
+
+Lebih dari separuh deteksi VIIRS di provinsi terjadi pada malam hari (ledger L25). Lintasan malam bukan separuh yang
+lebih lemah: kelas rendah, yang diberikan ketika kilau matahari dapat menyerupai api, sama sekali tidak muncul pada
+malam hari (bagian 3).
+
+Kapan "malam" itu? `acq_time` adalah waktu lintasan dalam UTC (ledger L26), ditulis sebagai angka: `1732` adalah 17.32
+UTC. Bab 2 melihat bahwa **Detect field types** mengubahnya menjadi bilangan bulat, sehingga `0552` menjadi `552`.
+Setiap deteksi VIIRS di provinsi jatuh di salah satu dari dua jendela tiga jam: 04.00 sampai 06.59 UTC dan 16.00
+sampai 18.59 UTC (ledger L25). Suomi NPP melintasi khatulistiwa sekitar pukul 13.30 dan 01.30 waktu matahari setempat,
+NOAA-20 sekitar 50 menit lebih awal (ledger L16).
+
+## 5. Dari UTC ke WIB
+
+Kalimantan Tengah memakai Waktu Indonesia Barat, UTC + 7 jam (ledger L19). Lintasan malam pukul 17.32 UTC pada 12
+September terjadi pukul 00.32 WIB pada **13** September. Setiap deteksi malam sebelum pukul 17.00 UTC jatuh pada tanggal
+yang sama di keduanya, dan setiap deteksi sesudahnya jatuh pada tanggal berikutnya dalam WIB. Untuk S-NPP, itu berarti
+46.760 dari 47.785 deteksi malam yang tanggalnya di Palangka Raya bukan tanggal di file (ledger L25). Hitungan per hari
+menurut `acq_date` menempatkan hampir setiap malam pada hari yang salah.
+
+Bab 1 menyimpan selisih waktunya sebagai variabel proyek `@utc_offset_h`. Di sini variabel itu dipakai, dalam tiga
+field yang dibuat dengan kalkulator field pada masing-masing dari ketiga layer.
+
+**Saat lintasan, dalam UTC.** **Create a new field**, nama `t_utc`, tipe **Date & Time**, ekspresi:
+
+```
+to_datetime(format_date("acq_date", 'yyyy-MM-dd') || 'T'
+  || left(lpad(to_string("acq_time"), 4, '0'), 2) || ':'
+  || right(lpad(to_string("acq_time"), 4, '0'), 2) || ':00Z')
+```
+
+![Saat UTC sebuah lintasan, dibangun sebagai teks ISO 8601.](images/03-utc.png){fig-alt="Field Calculator pada hotspots_snpp. Create a new field tercentang, Output field name t_utc, Output field type Date & Time. Kotak ekspresi memuat ekspresi to_datetime dari teks itu, dalam empat baris, yang berakhir dengan ':00Z'. Preview: datetime 2019-03-24 17:56:00 (UTC)."}
+
+Baca dari dalam ke luar. `lpad(to_string("acq_time"), 4, '0')` mengembalikan nol di depannya, `552` menjadi `0552`.
+`left(…, 2)` dan `right(…, 2)` memecahnya menjadi jam dan menit. Potongan-potongan itu digabung menjadi teks dalam
+bentuk ISO 8601, `2019-03-24T17:56:00Z`, dengan `Z` di akhir yang berarti UTC. Pratinjau menunjukkannya:
+`2019-03-24 17:56:00 (UTC)`.
+
+**Tanggal dan jam dalam WIB.** Dua field lagi, `date_wib` bertipe **Date** dan `hour_wib` bertipe **Integer (32
+bit)**:
+
+```
+to_date("t_utc" + make_interval(hours:=@utc_offset_h))
+```
+
+```
+hour("t_utc" + make_interval(hours:=@utc_offset_h))
+```
+
+![Lintasan malam 12 September dalam UTC, pada 13 September dalam WIB.](images/03-wib.png){fig-alt="Tabel atribut hotspots_snpp yang menampilkan kolom acq_date, acq_time, daynight, t_utc, date_wib, hour_wib, dan t_naive. Setiap baris yang terlihat berisi acq_date 9/12/19, acq_time 1732, daynight N, t_utc 9/12/19 17:32:00 (UTC), date_wib 9/13/19, hour_wib 0, dan t_naive 9/12/19 17:32:00 (UTC)."}
+
+Simpan hasil editnya. Lintasan malam 12 September pukul 17.32 UTC kini berisi `date_wib` 2019-09-13 dan `hour_wib` 0.
+
+**Mengapa tidak menyimpan waktu WIB saja?** Ekspresi yang tampak lebih menarik itu memang lebih pendek: buat datetime dari teks
+`'2019-03-24 1756'` dan tambahkan 7 jam, sehingga menjadi 00.56 pada tanggal 25. Gambar di atas memuatnya sebagai
+`t_naive`, pada baris-baris 12 September: dibuat sebagai 00.32 WIB pada tanggal 13, field itu menampilkan 2019-09-12
+17:32 (UTC).
+
+Teks tanpa `Z` tidak memiliki zona waktu, dan QGIS menganggapnya sebagai waktu komputer tempat QGIS berjalan. Saat
+field disimpan, driver GeoPackage menyimpan setiap datetime dalam UTC, sehingga driver itu mengonversinya dari zona
+komputer. Ekspresi yang sama pada baris yang sama diuji dengan komputer yang diatur ke empat zona (ledger L25):
+
+| Zona waktu komputer | `t_naive` tersimpan sebagai | `hour("t_naive")` saat dibaca kembali | `t_utc` tersimpan sebagai | `date_wib`, `hour_wib` |
+|---|---|---|---|---|
+| UTC + 7 (WIB) | 17:56Z pada tanggal 24 | 17 | 17:56Z | 2019-03-25, 0 |
+| UTC | 00:56Z pada tanggal 25 | 0 | 17:56Z | 2019-03-25, 0 |
+| UTC + 1 | 23:56Z pada tanggal 24 | 23 | 17:56Z | 2019-03-25, 0 |
+| UTC + 9 | 15:56Z pada tanggal 24 | 15 | 17:56Z | 2019-03-25, 0 |
+
+`t_naive` adalah saat yang berbeda di setiap komputer, dan di komputer mana pun, saat dibaca kembali, field itu tidak
+memberi jam dalam WIB. Rekan kerja yang komputernya diatur ke zona lain, yang membuka GeoPackage Anda dan menghitung
+kebakaran per jam darinya, mendapat angka yang berbeda dari Anda, tanpa galat yang memperingatkan Anda berdua. `t_utc`
+tersimpan sama di mana pun, dan `date_wib` serta `hour_wib` adalah tanggal biasa dan angka biasa, yang tidak memiliki
+zona untuk dikonversi.
+
+Aturan yang dipegang tutorial ini mulai sekarang: **simpan saat kejadian dalam UTC, dengan `Z`; simpan tanggal dan jam
+setempat sebagai Date dan Integer.**
+
+**Apa yang berubah.** Menurut `date_wib`, hari tersibuk S-NPP di provinsi adalah 14 September dengan 6.505 deteksi;
+menurut `acq_date` hari tersibuknya 13 September dengan 6.346 (ledger L24, L25). Dari 269 hari yang memiliki deteksi,
+224 memiliki hitungan menurut tanggal WIB yang berbeda dari hitungan menurut tanggal UTC. Porsi musim nyaris tidak
+bergeser: 91.256 dari 91.746 deteksi jatuh di antara `@season_start` dan `@season_end` menurut tanggal WIB, 99,5%
+seperti sebelumnya. Total yang mencakup berbulan-bulan tidak terpengaruh zona waktu; hitungan per hari dan per jam
+terpengaruh.
+
+## 6. Kebakaran yang sama, terlihat dua kali
+
+S-NPP dan NOAA-20 terbang pada orbit yang sama dengan selang sekitar 50 menit (ledger L16). Kebakaran yang menyala
+pukul 13.00 WIB kemungkinan besar terlihat oleh keduanya, dan titik panas dari satu satelit yang berdekatan dengan
+titik panas dari satelit lain, pada lintasan yang sama, adalah bukti bahwa kebakaran itu nyata.
+
+**Processing Toolbox > Vector general > Join attributes by nearest**:
+
+- **Input layer**: `hotspots_snpp`;
+- **Input layer 2**: `hotspots_noaa20`;
+- **Layer 2 fields to copy**: `date_wib` dan `daynight`;
+- **Joined field prefix**: `n20_`;
+- **Maximum nearest neighbors**: 1;
+- **Maximum distance**: 375 meters, satu piksel VIIRS di nadir.
+
+![Join attributes by nearest, S-NPP ke NOAA-20 dalam jarak 375 m.](images/03-nearest.png){fig-alt="Dialog Join attributes by nearest. Input layer hotspots_snpp [EPSG:9489]; Input layer 2 hotspots_noaa20 [EPSG:9489]; Layer 2 fields to copy date_wib,daynight; Discard records which could not be joined tidak tercentang; Joined field prefix n20_; Maximum nearest neighbors 1; Maximum distance 375.000000 meters; Joined layer [Create temporary layer]. Di kanan, teks bantuan, yang menyebutkan bahwa jika beberapa fitur ditemukan dengan jarak yang identik, semuanya akan dikembalikan."}
+
+Output-nya memuat setiap deteksi S-NPP dengan field-field deteksi NOAA-20 terdekatnya, dan sebuah field `distance`.
+Output itu memiliki 180.859 baris, sembilan lebih banyak daripada input-nya: seperti disebutkan teks bantuan dialog,
+bila beberapa fitur terletak pada jarak yang persis sama, semuanya dikembalikan.
+Filter dengan:
+
+```
+"kabupaten" IS NOT NULL AND "n20_date_wib" = "date_wib" AND "n20_daynight" = "daynight"
+```
+
+14.863 baris, 16,2% dari deteksi S-NPP di provinsi (ledger L25). Itu tampak seolah-olah kedua satelit jarang sesuai.
+Keduanya sesuai; cara mengajukan pertanyaannyalah yang kurang tepat. Deteksi NOAA-20 terdekat dalam jarak 375 m dicari di
+antara seluruh 177.103 deteksi tahun itu, dan di tempat kebakaran gambut menyala berminggu-minggu, deteksi terdekat
+biasanya berasal dari hari lain. Tool itu menemukannya, deteksi itu tidak lolos filter, dan pasangan dari lintasan yang
+sama yang sedikit lebih jauh tidak pernah dilihat.
+
+Ajukan pertanyaannya dengan urutan sebaliknya: pertama tanggal dan lintasan yang sama, baru kemudian yang terdekat.
+Virtual layer dapat melakukannya (**Layer > Add Layer > Add/Edit Virtual Layer…**, dengan `hotspots_snpp` dan
+`hotspots_noaa20` sebagai embedded layer):
+
+```sql
+SELECT count(DISTINCT a.fid) AS n
+FROM hotspots_snpp AS a
+JOIN hotspots_noaa20 AS b
+  ON b._search_frame_ = ST_Expand(a.geometry, 375)
+ AND a.date_wib = b.date_wib
+ AND a.daynight = b.daynight
+ AND ST_Distance(a.geometry, b.geometry) <= 375
+WHERE a.kabupaten IS NOT NULL
+```
+
+`ST_Expand(a.geometry, 375)` adalah persegi 750 m di sekitar setiap titik S-NPP; `_search_frame_` membuat indeks
+spasial `hotspots_noaa20` hanya mengembalikan titik-titik di dalamnya, seperti di Bab 2. Jawabannya 51.581, atau 56,2%
+(ledger L25). Kueri ini memakan waktu beberapa menit; ini adalah pertanyaan tentang 180.000 × 177.000 pasangan, yang
+dipangkas oleh indeks.
+
+| Pasangan | Dalam jarak | Porsi yang memiliki pasangan, tanggal WIB dan lintasan sama |
+|---|---|---|
+| S-NPP dengan deteksi NOAA-20 | 375 m | 56,2% |
+| S-NPP dengan deteksi NOAA-20 | 750 m | 69,1% |
+| MODIS dengan deteksi S-NPP | 1.000 m | 70,0% |
+
+Ledger L25. Menggandakan jarak menjadi dua piksel menemukan pasangan untuk 69,1%: piksel dua lintasan tidak jatuh pada
+grid yang sama, sehingga kebakaran di dekat tepi sebuah piksel pada satu lintasan dapat berada di piksel sebelahnya pada
+lintasan lain. Sebagian kebakaran hanya terlihat sekali karena mulai atau padam dalam 50 menit di antara kedua
+lintasan, atau karena asap atau awan menutupinya pada salah satu dari kedua lintasan (ledger L16).
+
+Semua ini tidak menghapus satu deteksi pun. Pasangan-pasangan itu menunjukkan sejauh mana dua sensor yang seharusnya
+sesuai benar-benar sesuai, dan itulah ukuran yang dibutuhkan Bab 5 saat mengelompokkan deteksi menjadi kejadian
+kebakaran.
+
+## 7. Pemeriksaan: deteksi per hari, dengan dua cara
+
+**Processing Toolbox > Vector analysis > Statistics by categories**, dengan **Input layer** `hotspots_snpp` yang
+difilter dengan `"kabupaten" IS NOT NULL`, **Field to calculate statistics on** dibiarkan kosong, dan **Field(s) with
+categories** `date_wib`. Tabel output-nya memiliki satu baris per hari dan kolom `count`.
+
+Lalu hal yang sama dalam SQL, sebagai virtual layer:
+
+```sql
+SELECT date_wib, count(*) AS n
+FROM hotspots_snpp
+WHERE kabupaten IS NOT NULL
+GROUP BY date_wib
+ORDER BY n DESC
+```
+
+![Deteksi per hari WIB, dengan SQL.](images/03-days.png){fig-alt="Tabel atribut virtual_layer dengan kolom date_wib dan n, diurutkan dari yang terbesar: 2019-09-14 6505, 2019-09-13 6089, 2019-09-12 4587, 2019-09-19 3789, 2019-09-18 3288, 2019-09-23 3097, 2019-09-11 3086, dan 2019-09-24 2947."}
+
+| Jalur | Hari | Jumlah | Hari tersibuk |
+|---|---|---|---|
+| Statistics by categories | 269 | 91.746 | 2019-09-14, 6.505 |
+| Virtual layer | 269 | 91.746 | 2019-09-14, 6.505 |
+
+Keduanya sesuai hari demi hari, dan jumlahnya adalah hitungan Bab 2 (ledger L25). Dengan satu baris lagi, `UNION ALL`,
+virtual layer memberi ketiga sensor sekaligus:
+
+```sql
+SELECT 'snpp' AS sensor, count(*) AS n FROM hotspots_snpp WHERE kabupaten IS NOT NULL
+UNION ALL
+SELECT 'noaa20', count(*) FROM hotspots_noaa20 WHERE kabupaten IS NOT NULL
+UNION ALL
+SELECT 'modis', count(*) FROM hotspots_modis WHERE kabupaten IS NOT NULL
+```
+
+91.746, 90.630, dan 19.295: tabel di bagian 1.
+
+## Checkpoint
+
+Anda siap untuk Bab 4 bila semua hal ini benar:
+
+1. `kalteng.gpkg` memuat `hotspots_snpp`, `hotspots_noaa20`, dan `hotspots_modis`, semuanya dalam EPSG:9489, dengan
+   91.746, 90.630, dan 19.295 titik yang `kabupaten`-nya tidak NULL.
+2. Ketiganya memiliki `t_utc` (Date & Time), `date_wib` (Date), dan `hour_wib` (Integer).
+3. Deteksi malam dengan `acq_time` setelah 1700 memiliki `date_wib` satu hari setelah `acq_date`-nya, dan deteksi siang
+   memiliki tanggal yang sama di keduanya.
+4. `hotspots_modis` memiliki `conf_class`, dengan 1.589 `l`, 10.358 `n`, dan 7.348 `h` di provinsi.
+5. Hitungan per hari WIB dengan Statistics by categories dan dengan virtual layer sesuai, dengan 6.505 pada 14
+   September.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| `t_utc` bernilai NULL | teksnya bukan ISO 8601 yang valid, sering kali karena waktunya tiga digit | pertahankan `lpad(…, 4, '0')` |
+| `t_utc` meleset 7 jam | `Z` di akhir tidak ada | akhiri teks dengan `':00Z'` |
+| `date_wib` sama dengan `acq_date` untuk lintasan malam | `@utc_offset_h` tidak ada, sehingga intervalnya NULL atau 0 | **Project > Properties > Variables** |
+| Persegi di bagian 2 berupa titik-titik kecil | **Size** dalam milimeter | **Map Units** |
+| Join attributes by nearest menemukan sedikit pasangan | tool itu mencari yang terdekat dalam setahun penuh, bukan dalam lintasan yang sama | virtual layer di bagian 6 |
+| Virtual layer di bagian 6 berjalan sangat lama | baris `_search_frame_` tidak ada | salin kueri persis seperti tertulis |
+
+## Selanjutnya
+
+Setiap deteksi kini memiliki tanggal dan jam dalam WIB yang berarti sama di setiap komputer. Bab 4 memakainya: bab itu
+menggerakkan peta dengan temporal controller sepanjang musim, hari demi hari dalam WIB, mengekspor musim itu sebagai
+animasi, dan mengubah titik-titik menjadi kepadatan dengan renderer heatmap.

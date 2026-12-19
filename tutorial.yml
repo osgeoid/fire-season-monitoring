@@ -10,24 +10,174 @@
 # tools/translations.py checks whether that translation is still up to date. Default: source-language.
 
 title:
-  en: "Tutorial template"
-  id: "Templat tutorial"
+  en: "QGIS Advanced: Automated Fire Season Monitoring"
+  id: "QGIS Tingkat Lanjut: Pemantauan Musim Kebakaran Otomatis"
 
 source-language: en
 
-chapters:
-  - slug: 01-first-steps
-    title:
-      en: "First steps"
-      id: "Langkah pertama"
-    summary:
-      en: "A small notebook chapter: a table, a figure and a check, with every box this template provides"
-      id: "Bab notebook kecil: sebuah tabel, sebuah gambar, dan sebuah pemeriksaan, dengan setiap kotak yang disediakan templat ini"
+# Only chapters that have a file in en/ or id/ are listed: tools/prepare.py stops on a chapter without one.
+# A chapter with `part:` begins a new group in the sidebar and in the chapter tables of the home pages.
+# The full plan, with the chapters still to write: temp/chapters-planned.yml.
 
-  - slug: 02-writing-a-chapter
+chapters:
+- slug: 01-question-and-project
+  part:
     title:
-      en: "Writing a chapter"
-      id: "Menulis sebuah bab"
-    summary:
-      en: "The house style: structure, boxes, claims and translation. Written in English only, so the Indonesian side shows a placeholder"
-      id: "Gaya penulisan: struktur, kotak, klaim, dan terjemahan. Baru ditulis dalam bahasa Inggris, sehingga versi Indonesia menampilkan halaman pengganti"
+      en: "I. Data at scale"
+      id: "I. Data dalam skala besar"
+    question:
+      en: "What did the satellites see?"
+      id: "Apa yang dilihat satelit?"
+  title:
+    en: "The question and the project"
+    id: "Pertanyaan dan proyeknya"
+  summary:
+    en: "Say what a fire satellite sees and misses, read SiPongi's burned area to see why 2019, choose between UTM zones 49S and 50S for a province across a zone edge and the equator by measuring both, and start one GeoPackage and the season as project variables"
+    id: "Menjelaskan apa yang dilihat dan dilewatkan satelit kebakaran, membaca luas kebakaran SiPongi untuk melihat mengapa 2019, memilih antara zona UTM 49S dan 50S untuk provinsi yang melintasi batas zona dan khatulistiwa dengan mengukur keduanya, dan memulai satu GeoPackage serta musim kebakaran sebagai variabel proyek"
+- slug: 02-season-of-hotspots
+  title:
+    en: "A season of hotspots"
+    id: "Satu musim titik panas"
+  summary:
+    en: "Load 182,772 VIIRS detections with a spatial index, filter them on the provider, give each its kabupaten once, and count the 91,746 in the province by a filter, an expression and SQL, and see the same expression run 30 times slower when asked from the wrong side"
+    id: "Memuat 182.772 deteksi VIIRS dengan indeks spasial, memfilternya pada provider, memberi setiap titik kabupatennya sekali saja, dan menghitung 91.746 titik di provinsi dengan filter, ekspresi, dan SQL, dan melihat ekspresi yang sama berjalan 30 kali lebih lambat bila ditanyakan dari sisi yang salah"
+- slug: 03-what-a-hotspot-is
+  title:
+    en: "What a hotspot is"
+    id: "Apa itu titik panas"
+  summary:
+    en: "VIIRS and MODIS side by side: pixel size, confidence classes, day and night passes, times from UTC to WIB without the time-zone trap of a GeoPackage, and the same fire seen by two satellites"
+    id: "VIIRS dan MODIS berdampingan: ukuran piksel, kelas kepercayaan, lintasan siang dan malam, waktu dari UTC ke WIB tanpa jebakan zona waktu GeoPackage, dan api yang sama terlihat oleh dua satelit"
+- slug: 04-hotspots-through-time
+  part:
+    title:
+      en: "II. Space and time"
+      id: "II. Ruang dan waktu"
+    question:
+      en: "Where and when did it burn?"
+      id: "Di mana dan kapan terjadi kebakaran?"
+  title:
+    en: "Hotspots through time"
+    id: "Titik panas dari waktu ke waktu"
+  summary:
+    en: "Drive the map day by day in WIB with the temporal controller, export the season as images, and turn points into density with the heatmap renderer, a kernel density raster that keeps every detection, and hexagons counted per day"
+    id: "Menjalankan peta hari demi hari dalam WIB dengan temporal controller, mengekspor musim kebakaran sebagai gambar, dan mengubah titik menjadi kepadatan dengan renderer heatmap, raster kernel density yang mempertahankan setiap deteksi, dan heksagon yang dihitung per hari"
+- slug: 05-hotspots-to-fire-events
+  title:
+    en: "From hotspots to fire events"
+    id: "Dari titik panas ke kejadian kebakaran"
+  summary:
+    en: "Group 181,386 VIIRS detections into fire events with DBSCAN and then ST-DBSCAN, choose the distance and the time window by measuring, and check that every detection lands in one event or in noise"
+    id: "Mengelompokkan 181.386 deteksi VIIRS menjadi kejadian kebakaran dengan DBSCAN lalu ST-DBSCAN, memilih jarak dan jendela waktu dengan mengukur, dan memeriksa bahwa setiap deteksi masuk ke satu kejadian atau ke noise"
+- slug: 06-describing-fire-events
+  title:
+    en: "Describing fire events"
+    id: "Mendeskripsikan kejadian kebakaran"
+  summary:
+    en: "Give each of 3,003 fire events a start, an end, a length, a hull and a growth per day with Aggregate and Convex hull, and build the same table again by SQL to check it"
+    id: "Memberi setiap dari 3.003 kejadian kebakaran awal, akhir, lama, hull, dan pertumbuhan per hari dengan Aggregate dan Convex hull, lalu membangun tabel yang sama sekali lagi dengan SQL untuk memeriksanya"
+- slug: 07-fire-on-peat
+  title:
+    en: "Fire on peat"
+    id: "Api di lahan gambut"
+  summary:
+    en: "Cut the peat map without moving its grid, measure peat per kabupaten, and find that 48.1% of the season's detections fell on peat, by the raster and by polygons, with the same answer"
+    id: "Memotong peta gambut tanpa menggeser grid-nya, mengukur gambut per kabupaten, dan menemukan bahwa 48,1% deteksi musim itu jatuh di gambut, lewat raster dan lewat poligon, dengan jawaban yang sama"
+- slug: 08-finding-sentinel-2
+  part:
+    title:
+      en: "III. Imagery and climate"
+      id: "III. Citra dan iklim"
+    question:
+      en: "What burned, and where did the smoke go?"
+      id: "Apa yang terbakar, dan ke mana asapnya pergi?"
+  title:
+    en: "Finding Sentinel-2"
+    id: "Mencari Sentinel-2"
+  summary:
+    en: "Search Sentinel-2 scenes with the STAC page of QGIS, open cloud-optimized GeoTIFFs without downloading them, test what a pixel value means, and mask clouds with the scene classification band"
+    id: "Mencari scene Sentinel-2 dengan halaman STAC di QGIS, membuka cloud-optimized GeoTIFF tanpa mengunduhnya, menguji arti nilai piksel, dan menyamarkan awan dengan band klasifikasi scene"
+- slug: 09-burn-scars
+  title:
+    en: "Burn scars"
+    id: "Bekas terbakar"
+  summary:
+    en: "Map burn scars over two tiles with dNBR, virtual rasters and pyramids, fix the threshold before looking, and hold the scars against the VIIRS detections and fire events"
+    id: "Memetakan bekas terbakar di dua tile dengan dNBR, virtual raster, dan piramida, menetapkan ambang sebelum melihat hasil, lalu mencocokkan bekas terbakar dengan deteksi VIIRS dan kejadian kebakaran"
+- slug: 10-wind-and-rain-as-meshes
+  title:
+    en: "Wind and rain as meshes"
+    id: "Angin dan hujan sebagai mesh"
+  summary:
+    en: "Open ERA5 netCDF as mesh layers: wind arrows through time, a value checked against the file, rain summed by dasarian with the Mesh Calculator, and the start of the rainy season at each kabupaten by the BMKG rule"
+    id: "Membuka netCDF ERA5 sebagai mesh layer: panah angin dari waktu ke waktu, nilai yang dicek terhadap file-nya, hujan dijumlahkan per dasarian dengan Mesh Calculator, dan awal musim hujan di tiap kabupaten menurut aturan BMKG"
+- slug: 11-where-the-smoke-goes
+  title:
+    en: "Where the smoke goes"
+    id: "Ke mana asap pergi"
+  summary:
+    en: "Read the wind over each large fire event's own days from the netCDF as rasters, draw wedges downwind, and count the people in them once each, by two routes"
+    id: "Membaca angin selama hari-hari setiap kejadian kebakaran besar dari netCDF sebagai raster, menggambar baji searah angin, dan menghitung penduduk di dalamnya masing-masing sekali, dengan dua cara"
+- slug: 12-models-that-decide
+  part:
+    title:
+      en: "IV. Automation"
+      id: "IV. Otomatisasi"
+    question:
+      en: "Can QGIS do it every day by itself?"
+      id: "Bisakah QGIS melakukannya sendiri setiap hari?"
+  title:
+    en: "Models that decide"
+    id: "Model yang mengambil keputusan"
+  summary:
+    en: "Rebuild Part II as one model with a conditional branch, a model inside a model and iteration over features, and check it gives the same events and peat counts"
+    id: "Membangun ulang Bagian II sebagai satu model dengan cabang bersyarat, model di dalam model, dan iterasi per fitur, lalu memeriksa bahwa hasilnya sama untuk kejadian dan hitungan gambut"
+- slug: 13-python-in-qgis
+  title:
+    en: "Python in QGIS"
+    id: "Python di QGIS"
+  summary:
+    en: "Use the Python console for the jobs a model cannot do, and write a Processing script with parameters and feedback that gives the model's result"
+    id: "Memakai Python console untuk pekerjaan yang tidak bisa dilakukan model, dan menulis skrip Processing dengan parameter dan feedback yang memberi hasil sama dengan model"
+- slug: 14-without-the-window
+  title:
+    en: "Without the window"
+    id: "Tanpa jendela"
+  summary:
+    en: "Run models and scripts with qgis_process, fetch the day's FIRMS file, schedule the chain with Windows Task Scheduler, and read the logs when it fails"
+    id: "Menjalankan model dan skrip dengan qgis_process, mengambil file FIRMS hari itu, menjadwalkan rangkaian dengan Windows Task Scheduler, dan membaca log ketika gagal"
+- slug: 15-daily-bulletin
+  title:
+    en: "The daily bulletin"
+    id: "Buletin harian"
+  summary:
+    en: "A layout driven by the day's data: atlas pages, data-defined text, tables and charts, exported unattended, and checked against a count made by hand"
+    id: "Layout yang digerakkan oleh data hari itu: halaman atlas, teks data-defined, tabel, dan grafik, diekspor tanpa operator, lalu diperiksa terhadap hitungan manual"
+- slug: 16-tiles-for-the-web
+  part:
+    title:
+      en: "V. Sharing and limits"
+      id: "V. Berbagi dan batasan"
+    question:
+      en: "Who else can use it, and what can it not say?"
+      id: "Siapa lagi yang bisa memakainya, dan apa yang tidak bisa dikatakannya?"
+  title:
+    en: "Tiles for the web"
+    id: "Tile untuk web"
+  summary:
+    en: "Generate XYZ and vector tiles of the season with the native algorithms, and check the tile count against the formula for the extent and zoom levels"
+    id: "Membuat tile XYZ dan tile vektor musim ini dengan algoritma bawaan, dan memeriksa jumlah tile terhadap rumus untuk cakupan dan tingkat zoom"
+- slug: 17-when-it-gets-slow
+  title:
+    en: "When it gets slow"
+    id: "Ketika menjadi lambat"
+  summary:
+    en: "Time the unattended run step by step and at three sizes, try indexes, simpler polygons and other file formats on the steps they are for, and fix the step that breaks on larger data without changing the result"
+    id: "Mengukur waktu setiap langkah proses tanpa operator pada tiga ukuran data, mencoba indeks, poligon yang lebih sederhana, dan format file lain pada langkah yang sesuai, lalu memperbaiki langkah yang gagal pada data yang lebih besar tanpa mengubah hasilnya"
+- slug: 18-season-in-review
+  title:
+    en: "A season in review"
+    id: "Tinjauan satu musim"
+  summary:
+    en: "Detections against burn scars, the season against published burned areas, what the bulletin cannot say, and the checklist of every check in the tutorial"
+    id: "Deteksi terhadap bekas terbakar, satu musim terhadap luas terbakar yang dipublikasikan, apa yang tidak bisa dikatakan buletin, dan daftar periksa semua pemeriksaan dalam tutorial"

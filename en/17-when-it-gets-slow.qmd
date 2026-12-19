@@ -1,0 +1,310 @@
+---
+title: "Chapter 17: When it gets slow"
+glance:
+  build: "a timing of the daily chain, step by step and inside the fire season step, at three sizes up to the five provinces of Kalimantan for a whole year; each speed-up tried on the step it is for, with its effect on the result; and a fix to the fire season script for an event whose outline is a line, checked to change nothing else"
+  needs: "the chain of Chapter 14 and the script of Chapter 13"
+  time: "about 120 minutes"
+  level: "advanced"
+---
+
+# Chapter 17: When it gets slow
+
+The chain of Chapter 14 makes the bulletin in about two minutes. That is not slow. But the season grows every day
+the chain runs, and sooner or later someone asks for the same bulletin for all of Kalimantan. Before speeding
+anything up, find where the time goes. The step you would guess is rarely the one that matters, and a speed-up on
+the wrong step only makes the chain harder to read.
+
+This chapter times first and changes second, and every change has to pass one test besides speed: the result must
+not change. Some of them do not pass. And the largest input turns up something that is not about speed at all.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- tell the cost of starting QGIS from the cost of the work, from the chain's own log;
+- time the parts of a Processing step from Python, and grow the input to see which part grows fastest;
+- try a speed-up on the step it is for, and check that the result is the same;
+- say when a filter on load, an attribute index, a spatial index, simpler polygons or another file format helps,
+  and when it does not;
+- fix a step that fails only on larger data, without changing the result on the data it already handled.
+
+All times in this chapter are from one computer that was running other work at the same time; treat them as
+proportions, not as promises (ledger L48).
+
+## 1. Where the two minutes go
+
+The log of the chain for 14 September 2019 has the time of every step (Chapter 14). The same steps can also run in
+a single Python process that starts QGIS once, as the check scripts of this tutorial do; the fire season step is
+then the sum of its parts, timed one by one as in section 2. Side by side (ledger L44, L48):
+
+| Step | In the chain, one `qgis_process` each | In one process |
+|---|---|---|
+| fire season | 46.7 s | 19.9 s |
+| detections per day | 20.9 s | 0.36 s |
+| detections per day and kabupaten | 22.3 s | 0.54 s |
+| bulletin | 34.0 s | 9.3 s |
+| **all four** | **123.9 s** | **30.1 s** |
+
+The difference is starting QGIS. A `qgis_process run` of Statistics by categories on a table of 75 rows, almost no
+work, took 18.5 and 19.5 s, and once 46.3 s; a Python script that only starts QGIS and Processing took 17.5 s (ledger
+L48). Four steps, four starts: about three quarters of the chain is starting up.
+
+So one process instead of four would bring the bulletin from two minutes to half a minute. Chapter 14 chose four on
+purpose: each step has its own exit code, its own log entry and its own time limit. The time limit is there for the
+hang of Chapter 14, a `qgis_process` that wrote its PDF and never ended; when it runs out, the chain stops the step
+and writes `FAILED`. In one process there is nothing outside the step to stop it: a step that hangs takes the whole
+chain with it, and the log says nothing. For a bulletin once a day, keep the four. For a thousand files, start QGIS
+once, as the check scripts do.
+
+## 2. Inside the fire season step, at three sizes
+
+The fire season step is the one with real work in it. Its parts can be run one by one from Python, each timed,
+with the inputs the script gives them. Three sizes (ledger L48):
+
+- **A**: Kalimantan Tengah, 1 July to 14 September 2019, the chain's day: 92,235 detections, 1,415 events;
+- **B**: Kalimantan Tengah, July to November, Chapter 13: 181,386 detections, 3,003 events;
+- **C**: the five provinces of Kalimantan, the whole of 2019 (the `provinsi` layer of the boundaries, `"provinsi" LIKE
+  'Kalimantan%'`): 347,879 detections, 7,952 events.
+
+| Part | A | B | C |
+|---|---|---|---|
+| Extract by expression, the season, two layers | 5.65 s | 10.18 s | 10.63 s |
+| Merge vector layers | 2.54 s | 4.59 s | 4.84 s |
+| Extract by location, the area | 1.27 s | 2.39 s | 2.86 s |
+| ST-DBSCAN | 1.62 s | 3.20 s | 5.47 s |
+| **Aggregate**, the event table | **6.53 s (33%)** | **14.29 s (37%)** | **33.46 s (51%)** |
+| Sample raster values, peat | 0.87 s | 1.73 s | 3.33 s |
+| everything else | 1.43 s | 2.73 s | 5.15 s |
+| **all** | **19.9 s** | **39.1 s** | **65.8 s** |
+
+Two things stand out. The first two rows follow the detections they keep: B and C keep almost the same number from the
+two layers, 344,214 and 357,935, and take almost the same time. And **Aggregate** grows faster than the data: from A
+to C the detections grow 3.8 times and Aggregate 5.1 times. At the size of Kalimantan it is half the step.
+
+The part with a warning, **Extract by location**, is 4 to 6% of the time. Its warning, "No spatial index exists for
+input layer, performance will be severely degraded", appears at every size. Section 4 tests it.
+
+## 3. Reading less
+
+The season filter reads every detection of the year and keeps those in the dates. Two ways to read less are a
+**filter on load**, the provider filter set with **Filter…** on the layer as in Chapter 2 (`"date_wib" >=
+'2019-07-01' AND "date_wib" <= '2019-11-30'`), which the GeoPackage applies before QGIS sees a row, and an
+**attribute index** on `date_wib`, which **Vector general > Create attribute index** adds to the GeoPackage in a
+quarter of a second (ledger L48). On `hotspots_snpp`, 180,850 rows:
+
+| Reading | Extract by expression | Filter on load |
+|---|---|---|
+| July to November, 173,629 rows, no index | 6.15 s | 5.47 s |
+| July to November, with the index | 6.19 s | 5.45 s |
+| 14 September, 8,976 rows, no index | 0.38 s | 0.36 s |
+| 14 September, with the index | 0.34 s | 0.33 s |
+
+Ledger L48. The season keeps 96% of the rows, so there is little to skip, and neither the filter nor the index
+helps much. Even for one day, 5% of the rows, the index saves only a few hundredths of a second. On a table of this
+size it is not worth a step in the chain, and the chain is left as it is.
+
+## 4. The spatial index the warning asks for
+
+**Vector general > Create spatial index** on the merged detections of size C, then Extract by location again
+(ledger L48):
+
+| | Time | Detections kept |
+|---|---|---|
+| as in the script, no index, with the warning | 2.69 s | 347,879 |
+| Create spatial index | 5.59 s | |
+| then Extract by location, no warning | 3.22 s | 347,879 |
+
+The warning is right that there is no index, and the index removes it. But building the index takes twice as long
+as the step it was for, and the step is no faster with it. A warning says what might be slow, not what is. Measure
+before acting on it.
+
+## 5. Simpler polygons
+
+The area is tested against every detection: 15,809 vertices for the five provinces, 28,588 for the 14 kabupaten
+(ledger L48). Fewer vertices should mean less work. Two ways to get them:
+
+**Vector coverage > Simplify coverage** simplifies polygons that share their borders as one coverage, so that
+neighbours stay neighbours, with no gaps and no overlaps between them. Its tolerance is in the layer's units, here
+degrees; 0.0009° is about 100 m. On the five provinces (ledger L48):
+
+| Tolerance | Vertices | Extract by location | Detections kept | Lost | Gained |
+|---|---|---|---|---|---|
+| none | 15,809 | 2.69 s | 347,879 | | |
+| about 100 m | 15,686 | 3.20 s | 347,879 | 0 | 0 |
+| about 1,000 m | 8,115 | 3.22 s | 347,774 | 118 | 13 |
+
+At 100 m the boundary hardly changes and neither does the result. At 1,000 m half the vertices go, 131 detections
+change sides of the boundary, and the step is no faster. Simplification changes the answer before it saves any
+time here.
+
+The same on the kabupaten, with **Join attributes by location** as Chapters 2 and 3 use it (**are within**, **first
+matching feature only**), on the 91,256 S-NPP detections of July to November (ledger L48):
+
+| Kabupaten | Vertices | Join type | Time | Detections in a different kabupaten from Chapter 3 |
+|---|---|---|---|---|
+| as they are | 28,588 | first matching feature only | 1.05 s | 0 |
+| as they are | 28,588 | largest overlap | 220.60 s | 0 |
+| simplified, about 100 m | 11,148 | first matching feature only | 0.98 s | 2 |
+| simplified, about 1,000 m | 2,226 | first matching feature only | 0.96 s | 63, of them 8 in none |
+
+The join is already quick, and simpler kabupaten save a tenth of a second while moving detections from one kabupaten
+to another. The row that matters is the second: the same join with **Join type** "Take attributes of the feature with
+largest overlap only" is two hundred times slower, for the same answer. A point has no area to overlap, so for
+points the setting adds time and changes nothing. The join type, not the vertices, is the setting to check.
+
+**Vector geometry > Subdivide** cuts each polygon into parts of at most a given number of vertices. Its help says
+why: such parts "are better able to be spatially indexed and faster to perform further operations such as intersects
+on". With 256 vertices the five provinces become five multipart features, and **Vector geometry > Multipart to
+singleparts** makes them 880 pieces of at most 245 vertices, which cover exactly the area of the provinces (ledger
+L48). Against the detections of size C:
+
+| Area | No spatial index on the detections | With it | Detections kept |
+|---|---|---|---|
+| the 5 provinces | 2.85 s | 3.20 s | 347,879 |
+| the 5 subdivided features | 2.80 s | | 347,876 |
+| the 880 pieces | 64.81 s | 2.92 s | 347,877 |
+
+Without a spatial index on the detections, the 880 pieces take 23 times as long as the five provinces. With the index,
+the pieces are as fast as the provinces, no faster. And two or three detections inside the provinces are no longer
+kept, between 2 and 50 m from the edge of a piece (ledger L48). The help warns that "The returned geometry parts may
+not be valid"; whether that is the cause here was not established. At 15,809 vertices the provinces are not complex
+enough for Subdivide to pay, and it changes the answer.
+
+## 6. The file format
+
+`hotspots_snpp` saved three ways, every row (ledger L48):
+
+| Format | Writing | Size | Opening and reading every row | `date_wib` read back as |
+|---|---|---|---|---|
+| GeoPackage | 9.6 s | 46.2 MB | 5.9 s | Date |
+| FlatGeobuf | 11.1 s | 65.6 MB | 10.1 to 10.5 s | DateTime |
+| CSV, with X and Y | 54.9 s | 33.7 MB | 3.8 s, of it 1.6 s opening | date, detected on opening |
+
+Reading here means opening the file and reading every row, twice each (ledger L48). The CSV is read fastest, though
+1.6 s of it is opening the file with **Detect field types** on, and writing it takes almost six times as long as the
+GeoPackage. It has no spatial index and no stored types: `date_wib` is a guess, made again each time the file is
+opened. FlatGeobuf opens in under a hundredth of a second, but here it is the largest and the slowest to read, and
+`date_wib` comes back as a date and time, so every expression that compares it with `to_date('2019-09-14')` would have
+to be checked again. The GeoPackage of Chapter 3 is not the fastest at anything, and it is the only one of the three
+that keeps the types as they were written. It stays.
+
+## 7. Where Aggregate spends its time
+
+Aggregate makes the event table: one row per event, nine values. Section 2 showed it growing faster than the data.
+Timed on the detections in events, read from a GeoPackage (so a little slower than inside the script), with all nine
+values and with each value alone (ledger L48):
+
+| | B: 160,244 detections, 3,003 events | C: 266,692 detections, 7,952 events |
+|---|---|---|
+| Aggregate, all nine values | 19.6 and 19.7 s | 36.8 and 37.2 s |
+| Aggregate, one value, each of the nine in turn | 8.7 to 11.7 s | 18.3 to 24.6 s |
+| Statistics by categories, the count of each event | 0.58 s | 1.00 s |
+
+One value alone costs about half of all nine, so most of the time goes to the grouping, not to the values. And it
+follows the number of events, not of detections: in section 2, Aggregate takes 4.6, 4.8 and 4.2 ms per event at A, B
+and C (6.53 s for 1,415 events, 14.29 s for 3,003, 33.46 s for 7,952). **Vector analysis > Statistics by
+categories** counts the detections of each event 15 to 19 times faster than Aggregate counts them, but it gives the
+statistics of one field at a time, so nine values would mean several runs and joins. On the chain's day the event
+table takes under 7 s, and the script stays as it is. For Kalimantan, year after year, it is the step to rewrite
+first.
+
+## 8. Bigger is not only slower
+
+The first run of size C did not finish. The fire season step stopped at the convex hull with:
+
+```
+Could not add feature with geometry type LineString to layer of type Polygon
+```
+
+One event of the 7,952, number 2150 in Kalimantan Barat, has two detections, from one pass of NOAA-20 on 14 September
+2019, 570 m apart (ledger L48). The convex hull of two points is a line, and a layer of polygons cannot hold a line,
+so the step fails, and with it the chain. The season of Chapter 13 had no such event, so nothing in Chapters 12 to 15
+met it. It can stop any day whose season holds an event like it.
+
+![Event 2150, two detections 570 m apart, beside event 1521, which holds three of their neighbours.](images/17-event2150.png){fig-alt="The QGIS window at a scale of 1:8,012 in EPSG:9489, with the layers detections, fire events and provinsi. Event 1521, labelled 7 detections, is a five-sided orange polygon about a kilometre across, with a purple detection at each corner, one more on its upper right edge and one inside it. Just above its top corner, event 2150, labelled 2 detections, is a thin line between two purple detections about 570 m apart, the left one close to the top corner of event 1521."}
+
+How can an event have two detections when the minimum cluster size is five? One of its two detections has five
+detections within 750 m and 48 hours, itself included, so it starts an event. Three of those five belong to event 1521
+(ledger L48), and a detection can be in one event only, so 2150 is left with two. An event can end with fewer
+detections than the minimum when its neighbours are in another event. Kalimantan Tengah has 13 such events in the
+season of Chapter 13, the smallest with three detections (ledger L48): three points not on one line still make a
+polygon.
+
+**The fix** is one step before the convex hull, **Vector geometry > Geometry by expression**, **Output geometry type**
+Polygon, with the expression
+
+```
+with_variable('h', convex_hull($geometry),
+  if(geometry_type(@h) = 'Polygon', @h, buffer(@h, 1)))
+```
+
+Every event whose hull is a polygon keeps it; an event whose hull is a line or a point gets a polygon 1 m around it.
+**Convex hull** then runs as before and adds `area` and `perimeter`.
+
+![Geometry by expression on the event table: polygons out, the hull of each event, or 1 m around it when the hull is a line.](images/17-hull.png){fig-alt="The dialog of Geometry by expression. Input layer: Aggregated [EPSG:9489], a point layer. Output geometry type: Polygon. Output geometry has z dimension and Output geometry has m values are not ticked. Geometry expression, its start in view: with_variable('h', convex_hull($geometry), if. Under Outputs, Modified geometry: Create temporary layer, with Open output file after running algorithm ticked. On the right, the help: the algorithm updates existing geometries, or creates new ones, for the input features with a QGIS expression."}
+
+`qgis/fire_season_script.py` now has this step. The models of Chapter 12 run the same Convex hull on the same table, in
+the inner model `fire_events`, and they stop too, one step later. `fire_season` at size C ended after 78.6 s with
+(ledger L50):
+
+```
+Error encountered while running Join the share to the events: Could not write feature into OUTPUT: Could not add feature with geometry type LineString to layer of type Polygon
+```
+
+The message names the join, not the hull. Inside the model the hull step finished: its outlines go on to the next
+steps as a temporary layer, and that layer took the line. The join copies those outlines into its own output, a layer
+of polygons, and that is where the line is refused. When a model stops at a step that makes no geometry, look at the
+steps before it.
+
+The same step fixes the model. Open `fire_events` in the Model Designer and add **Geometry by expression** between
+`One row per event` (Aggregate) and `Outline of each event` (Convex hull), with the settings above and the description
+`A polygon for every event`. In the dialog of `Outline of each event`, set **Input layer** to the output of the new
+step. Save it. `fire_season` uses `fire_events` by name (Chapter 12), so it needs no change. `qgis/model_ch12.py` builds
+the inner model this way.
+
+![fire_events with the new step: the hull now takes its input from A polygon for every event.](images/17-model.png){fig-alt="The Model Designer with the model fire_events. Model Properties on the left: Name fire_events, Group fire_season. On the canvas, four yellow inputs in a row: Detections, Distance m, Time window and Minimum cluster size, all linked to the step ST-DBSCAN clustering. Below it, in a column linked by dark red lines, the steps Detections in an event, One row per event, A polygon for every event and Outline of each event. Two green outputs: Clustered detections from ST-DBSCAN clustering, and Fire events from Outline of each event."}
+
+## 9. Check: the fixed script against Chapter 13
+
+A fix that changes the result where nothing was wrong is a new bug. The script with the new step, on the inputs of
+Chapter 13, against Chapter 13's outputs, row by row (ledger L48):
+
+| Output | Chapter 13 | With the fix | Identical, field by field |
+|---|---|---|---|
+| `fire_events` | 3,003 | 3,003 | yes; outlines equal to 3 decimals, 3,003 of 3,003 |
+| `events_on_peat` | 1,098 | 1,098 | yes |
+| `events_off_peat` | 1,905 | 1,905 | yes |
+| `detections_with_peat` | 181,386 | 181,386 | yes |
+
+The run took 44.0 s. The new step changes no outline where the hull was already a polygon, so nothing else changes.
+
+At size C the script now runs through, in 70.7 s: 7,952 fire events from 347,879 detections, 2,094 of them on peat
+and 5,858 off, and event 2150 has an outline of 1,143.4 m², a strip 2 m wide around its two detections (ledger L48).
+
+`fire_season` with the fixed `fire_events` gives the same four outputs, row by row and outline by outline: against
+Chapter 13 in 48.5 s, and against the fixed script at size C in 94.3 s (ledger L50).
+
+## Checkpoint
+
+You are ready for Chapter 18 when all of these are true:
+
+1. You can say how much of the chain's time is starting QGIS, from its log.
+2. You can name the part of the fire season step that grows fastest with the data.
+3. `fire_season_script.py` and the model `fire_events` have the Geometry by expression step before Convex hull.
+4. The script with the fix gives Chapter 13's 3,003 events, row by row.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| "Could not add feature with geometry type LineString to layer of type Polygon" at the convex hull | an event whose detections lie on one line | the Geometry by expression step of section 8 |
+| A model stops at `Join the share to the events` with the same message | the line came from the hull of `fire_events`, one step before | the same step, in `fire_events` |
+| An event has fewer detections than the minimum cluster size | its neighbours are in another event | nothing: a detection is in one event only |
+| "No spatial index exists for input layer" | the merged detections are a temporary layer without an index | measure first; here the index cost more than it saved |
+| Join attributes by location takes minutes | **Join type** is "largest overlap" | **first matching feature only** for points: the same answer, 200 times faster here |
+| A filter or an attribute index makes no difference | the filter keeps most of the rows | keep the chain as it is; time a change before adding it |
+| Dates come back as date and time | the layer was saved as FlatGeobuf | GeoPackage, which reads `date_wib` back as Date |
+| Times differ from run to run | other programs on the computer | time twice; compare proportions |
+
+## What comes next
+
+Chapter 18 steps back from the chain: the season by three measures, set side by side, and what the bulletin cannot
+say.

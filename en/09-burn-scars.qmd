@@ -1,0 +1,265 @@
+---
+title: "Chapter 9: Burn scars"
+glance:
+  build: "a dNBR raster over two Sentinel-2 tiles between 25 July and 23 October 2019, drawn in the USGS severity classes, a layer of burn scars from a threshold fixed in advance, and a comparison of the scars with the VIIRS detections and fire events"
+  needs: "the project of Chapter 8 and an internet connection"
+  time: "about 90 minutes"
+  level: "advanced"
+---
+
+# Chapter 9: Burn scars
+
+A detection says that something was hot when the satellite passed. It does not say how much ground burned. A
+burned surface reflects light differently from one that did not burn, and two images, one before the season and one
+after, show the difference.
+
+This chapter measures it over the two Sentinel-2 tiles of Chapter 8 (109.8 by 209.8 km, from Palangkaraya to the
+coast), then holds the result against the detections. A satellite that sees heat and a satellite that sees ground
+are independent witnesses. Where they agree, both are probably right; where they disagree, the chapter says how often.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- treat two tiles as one raster with a virtual raster, without copying a pixel;
+- compute an index over two dates in one Raster Calculator expression, with the cloud mask inside it;
+- class a continuous raster against a published table, and fix a threshold before seeing the result;
+- add pyramids so that a large raster draws quickly;
+- compare an area from one sensor with points from another, and report the disagreement.
+
+## 1. The index
+
+Healthy vegetation reflects strongly in the near infrared and weakly in the shortwave infrared; ground recently
+burned does the opposite. The **Normalized Burn Ratio** puts the two together (UN-SPIDER; ledger L36):
+
+```
+NBR = (NIR - SWIR) / (NIR + SWIR)
+```
+
+Healthy vegetation has a high NBR; a fresh burn a low one. The change between two dates is the **differenced NBR**:
+
+```
+dNBR = NBR before - NBR after
+```
+
+A large positive dNBR means the surface lost what made its NBR high.
+
+For Sentinel-2, NIR is band 8A (865 nm) and SWIR is band 12 (2,190 nm), both at 20 m (the item metadata; ledger L35).
+Band 8 is also near infrared, but at 10 m; band 8A is chosen because it has the same pixel size as band 12.
+
+The pixel values need no conversion. In a ratio of a difference to a sum, the scale 0.0001 cancels out:
+(a × 0.0001 - b × 0.0001) / (a × 0.0001 + b × 0.0001) = (a - b) / (a + b). An offset would not cancel, and Chapter 8
+showed that in this collection the offset is already out of the pixels (ledger L33). The raw values are what to use.
+
+## 2. Two tiles as one
+
+The images are the items of baseline 05.00 from Chapter 8: 25 July and 23 October 2019, tiles 49MHS and 49MHT. That
+is twelve files: bands 8A, 12 and SCL, two tiles, two dates.
+
+The tiles overlap by 489 rows, 9.8 km (ledger L35). A Raster Calculator expression reads one raster per name, so make
+one raster per band and date out of the two tiles. **Raster > Miscellaneous > Build Virtual Raster…**:
+
+- **Input layers**: the two band 8A files of 25 July, 49MHS first, then 49MHT. Add them as in Chapter 8 (**Layer >
+  Add Layer > Add Raster Layer…**, **Protocol: HTTP(S), cloud, etc.**), and pick them with the **…** button;
+- **Resolution** **Average** (both are 20 m, so any choice gives 20 m);
+- **Place each input file into a separate band** off: the tiles go side by side, not on top of each other;
+- **Virtual** `B8A_0725.vrt`.
+
+![The Build virtual raster dialog.](images/09-vrt-dialog.png){fig-alt="The dialog of Build virtual raster. Input layers: 2 inputs selected. Resolution Average. Place each input file into a separate band and Allow projection difference are not ticked. The output Virtual is a temporary file, with Open output file after running algorithm ticked. The GDAL/OGR console call reads gdalbuildvrt -overwrite -resolution average -r nearest -srcnodata 0 -input_file_list, then a text file listing the inputs and the output .vrt."}
+
+The result is a raster of 5,490 by 10,491 pixels, and the file is about 2 KB (ledger L35). It holds no pixels, only
+the addresses of the two files and where each goes. Built from the remote files, it took 7.6 s and kept both remote
+addresses in it; a window of 512 by 512 read through it downloaded 1.7 MB (ledger L35).
+
+Where the two tiles overlap, which tile gives the pixel? The last file in the list (GDAL documentation; ledger L37).
+And it matters a little: in the overlap the two tiles give different values for the same place, a median of 32 apart
+in band 8A on 25 July and 105 apart on 23 October (ledger L35). Each tile was processed on its own. So keep the same
+order, 49MHS then 49MHT, in all six virtual rasters, and every pixel of the overlap comes from the same tile on both
+dates.
+
+The files declare 0 as their no-data value, and Build virtual raster keeps it (GDAL documentation; ledger L37). Setting
+**Nodata value(s) for input bands** to 0 under **Advanced Parameters** made no difference here: the mosaics were the
+same pixel for pixel (ledger L35). The field is there for files that do not declare their own.
+
+Repeat for all six: `B8A_0725`, `B12_0725`, `SCL_0725`, `B8A_1023`, `B12_1023`, `SCL_1023`. Each takes under a
+second from local files (ledger L35).
+
+**Streaming or downloading.** The twelve files are 442.6 MB together: band 8A 231.7 MB, band 12 204.5 MB, SCL 6.4 MB
+(ledger L35). A map reads only what it draws, but a calculation over every pixel reads every pixel, so the Raster
+Calculator will pull about that much. On a slow connection, download the files first (right-click an item in the
+STAC page, **Download Assets…**) and build the virtual rasters from the local copies. The results are the same.
+
+## 3. dNBR in one expression
+
+**Raster > Raster Calculator…**. The bands appear in **Raster Bands** as `B8A_0725@1` and so on. The expression,
+with the scene classification mask of Chapter 8 in it:
+
+```
+(("B8A_0725@1" - "B12_0725@1") / ("B8A_0725@1" + "B12_0725@1")
+ - ("B8A_1023@1" - "B12_1023@1") / ("B8A_1023@1" + "B12_1023@1"))
+/ (("SCL_0725@1" = 4 OR "SCL_0725@1" = 5) AND ("SCL_1023@1" = 4 OR "SCL_1023@1" = 5))
+```
+
+The first two lines are dNBR. The last line is the mask: the comparison gives 1 where both dates are vegetation
+(class 4) or not-vegetated land (class 5), and 0 anywhere else. Dividing by 1 keeps the value; dividing by 0 gives no
+value. **Output layer** `dnbr.tif`, **Output format** **GeoTIFF**, the extent of `B8A_0725`.
+
+![The Raster Calculator with the dNBR expression.](images/09-calc-dialog.png){fig-alt="The Raster Calculator. The Raster Bands list holds B12_0725@1, B12_1023@1, B8A_0725@1, B8A_1023@1, the two remote B8A layers of 25 July, SCL_0725@1 and SCL_1023@1. Under Result Layer, the Output layer box is empty, Output format GeoTIFF, and the extent of B8A_0725: North 9800020, West 799980, East 909780, South 9590200. Below are the operator buttons, and the expression box holds the dNBR expression over three lines, the last dividing by the SCL mask of both dates. The line under it reads Expression valid. The OK button is greyed out."}
+
+On local files it took 17.2 s and wrote 230.5 MB, a 32-bit value for each of the 57.6 million pixels (ledger L35). The
+same mask written with `if(mask, dNBR, -9999)` gave the same pixels and took 21.4 s. Both agree to the last bit with
+an independent computation in Python (ledger L35).
+
+The mask keeps 42,789,018 pixels, 17,116 km², 75.5% of the pixels with data on both dates (ledger L35). On one date
+or the other, it removes 3,268 km² of water, 607 km² of medium-probability cloud, 439 km² of high-probability cloud,
+474 km² of thin cirrus and 578 km² of cloud shadow. A pixel can be in more than one of these, so they do not add up
+to the total.
+
+**The test, again.** Had the offset of the item metadata been applied to both bands, the same calculation gives a
+median dNBR of 0.30 and a 99th percentile of 1.93, more than the 1.3 at the top of the table below (ledger L35). It
+would class 9,446 km² as moderate-low severity or worse instead of 2,636. The arithmetic is right in both; the input
+is not.
+
+## 4. The classes, and a threshold fixed in advance
+
+UN-SPIDER gives the severity classes of the USGS for dNBR (ledger L36). Over the two tiles (ledger L35):
+
+| dNBR | Class | Area, km² | Share |
+|---|---|---|---|
+| -0.500 to -0.251 | enhanced regrowth, high | 56.1 | 0.3% |
+| -0.250 to -0.101 | enhanced regrowth, low | 302.1 | 1.8% |
+| -0.100 to +0.099 | unburned | 11,161.7 | 65.2% |
+| +0.100 to +0.269 | low severity | 2,945.0 | 17.2% |
+| +0.270 to +0.439 | moderate-low severity | 885.5 | 5.2% |
+| +0.440 to +0.659 | moderate-high severity | 944.8 | 5.5% |
+| +0.660 to +1.300 | high severity | 804.3 | 4.7% |
+
+Draw them: **Layer Properties > Symbology**, **Render type** **Singleband pseudocolor**, **Interpolation** **Discrete**,
+then one class per row with the upper value of each range and its label.
+
+![dNBR over the two tiles in the USGS classes, with the fire events and kabupaten.](images/09-dnbr-map.png){fig-alt="Map of dNBR over the two tiles, a tall strip from Palangkaraya south to the coast, in the USGS classes, with the kabupaten and fire event outlines in black. Most of the strip is green, unburned. Patches of orange and purple, moderate to high severity, cluster inside the fire event outlines, most of all in the centre and the south-west of the strip, with yellow low severity around them. Wide yellow and orange areas also spread across the south-east of the strip, where there are fewer event outlines. White gaps are masked pixels: rivers, cloud and the sea. The legend lists the seven classes from enhanced regrowth, high to high severity."}
+
+The same source says that dNBR values vary from case to case and that a field check is advised (ledger L36). The
+table is a guide, not a calibration for peat in Kalimantan. So decide what "burned" will mean before comparing
+anything with it:
+
+**Burned means dNBR of 0.27 or more**, moderate-low severity and above. Leaving out the low severity class, 0.10 to
+0.27, is a choice, not a finding: it is the class nearest to "unburned", and this chapter would rather miss light
+burns than count change that was not fire. The choice matters.
+At 0.10 the burned area would be 5,581.3 km²; at 0.27 it is 2,635.7 km² (ledger L35). The chapter fixes 0.27 here,
+before section 7 holds it against the detections, so that the comparison cannot be used to tune it.
+
+## 5. Pyramids
+
+At the scale of the whole two tiles, a screen pixel covers hundreds of raster pixels. Without smaller copies of the
+raster, QGIS reads far more of the file than the view needs. **Raster > Miscellaneous > Build Overviews
+(Pyramids)…**: **Input layer** `dnbr`, and under **Advanced Parameters** **Overview levels** `2 4 8 16`,
+**Resampling method** **Nearest Neighbour (default)**, **Overviews format** **Internal (if possible)**.
+
+![The Build overviews dialog.](images/09-overviews-dialog.png){fig-alt="The dialog of Build overviews (pyramids). Input layer dnbr [EPSG:32749]. Remove all existing overviews is not ticked. Advanced Parameters is collapsed. The GDAL/OGR console call reads gdaladdo, the path of dnbr.tif, -r nearest 2 4 8 16."}
+
+The overviews are 2,745, 1,373, 687 and 344 pixels across, and they are written inside the GeoTIFF, with no separate
+`.ovr` file (ledger L35). In the check the file grew by about a third, from 143.1 MB to 192.9 MB: each level has a
+quarter of the pixels of the one before, and 1/4 + 1/16 + 1/64 + 1/256 is about a third.
+
+Nearest neighbour keeps real dNBR values in the overviews: a zoomed-out view shows values that exist, not averages
+that fall between classes.
+
+## 6. From pixels to scars
+
+Three steps turn the burned pixels into polygons.
+
+1. **Raster Calculator**: `"dnbr@1" >= 0.27`, output `burned.tif`, 1 for burned and 0 for not.
+2. **Raster > Analysis > Sieve…**: **Input layer** `burned`, **Threshold** 25. Patches of fewer than 25 pixels,
+   1 ha, take the value of their neighbours. The burned area goes from 2,635.7 to 2,582.4 km² (ledger L35).
+3. **Raster > Conversion > Polygonize (Raster to Vector)…**, then keep `DN` = 1 and reproject to EPSG:9489: **10,969
+   scars**, 2,582.4 km². The three largest are 148.1, 125.3 and 124.6 km² (ledger L35).
+
+![Burn scars and fire events around event 2139.](images/09-scars-map.png){fig-alt="Map of burn scars in red around event 2139, with the fire event hulls in black. Large scars fill much of the biggest hulls in the centre and the north-west, where one scar has straight edges. Many smaller scars lie outside any hull, especially on the east side of the view, where they form patchy areas with few event outlines. Some hulls hold only scattered small scars."}
+
+## 7. Two witnesses
+
+**The detections.** Sample `dnbr` at the VIIRS detections of Chapter 5, `viirs_events` (**Sample raster values**). 69,825 detections
+fall on kept pixels of the two tiles. Split them by date (ledger L35):
+
+| Detections | Count | dNBR ≥ 0.10 | dNBR ≥ 0.27 | dNBR ≥ 0.44 |
+|---|---|---|---|---|
+| up to 22 October, before the second image | 60,782 | 90.2% | 83.3% | 75.1% |
+| from 23 October, after the second image | 9,043 | 47.0% | 15.3% | 10.2% |
+
+The second row is a control. A fire seen after the second image cannot have made a scar in it, so 15.3% is the rate
+at which detections land on "burned" pixels that cannot be theirs. Before the image the rate is 83.3%, five
+detections out of six.
+
+**The events.** Take the fire events of Chapter 6 that started on 25 July or later, ended by 22 October and have an
+area: `"first_day" >= to_date('2019-07-25') AND "last_day" <= to_date('2019-10-22') AND "km2" > 0`, 2,514 events.
+**Zonal statistics** on `burned` with **Count** and **Mean**: the count is the number of kept pixels in the hull,
+because masked pixels have no value, and the mean is the burned share. Keep the hulls at least half on kept pixels,
+`"_count" * 400 / 1000000 >= 0.5 * "km2"`: 471 (ledger L35).
+
+- 470 of the 471 (99.8%) have some burned ground; 413 (87.7%) are more than half burned.
+- The 57 events of 100 detections or more have a median burned share of 72.7%.
+- Event 2139 is 53.4% burned and event 572 55.4%. A convex hull also takes in the ground between fires, so a large
+  event is rarely burned wall to wall.
+
+**The scars.** Now the other way: which scars have a detection near them? **Buffer** the 159,669 detections from 25
+July to 22 October by 375 m, one VIIRS pixel at nadir (ledger L16), then **Extract by location** the scars that
+intersect the buffers (ledger L35):
+
+| Scars | Count | With a detection within 375 m |
+|---|---|---|
+| all | 10,969 | 2,519 (72.0% of the scar area) |
+| 1 km² or more | 206 | 147 |
+| 10 km² or more | 44 | 35 |
+
+## 8. What the disagreement means
+
+Most of the burned area has a detection nearby, and most detections sit on burned ground. The rest is the
+interesting part, and this chapter cannot settle it:
+
+- **28% of the scar area has no detection within 375 m.** A fire can burn while cloud or smoke hides it at the
+  overpass, or between two overpasses. dNBR also rises where vegetation is lost for other reasons, such as clearing
+  or harvest. With two images, these cannot be told apart.
+- **One detection in six from before the second image is not on a scar.** A small fire can be hot enough to detect
+  and too small to change a 20 m pixel much. Masked pixels are not counted, so this is not cloud.
+- **The threshold.** At 0.10 instead of 0.27, more detections fall on "burned" ground, and more unexplained change
+  becomes "burned" too.
+
+None of this is an error in the method. It is what two independent measurements of one season look like.
+
+## Check
+
+| Quantity | Value | Ledger |
+|---|---|---|
+| Virtual raster, two tiles | 5,490 × 10,491 pixels | L35 |
+| Pixels kept by the SCL mask | 42,789,018 (75.5%), 17,116 km² | L35 |
+| Median dNBR | 0.072 | L35 |
+| dNBR ≥ 0.27 | 2,635.7 km² | L35 |
+| Scars after sieving | 10,969 polygons, 2,582.4 km² | L35 |
+| Covered events more than half burned | 413 of 471 | L35 |
+| Scar area with a detection within 375 m | 72.0% | L35 |
+
+## Checkpoint
+
+You are ready for Chapter 10 when all of these are true:
+
+1. Six virtual rasters list 49MHS before 49MHT, and each is 5,490 by 10,491.
+2. `dnbr.tif` has a median near 0.07; if it is near 0.30, the offset went in.
+3. `dnbr.tif` has internal overviews.
+4. The scars layer has about 11,000 polygons and 2,582 km².
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| dNBR median about 0.30, values above 1.3 | the -0.1 offset was applied | use the pixel values as they are (Chapter 8, section 5) |
+| In the 9.8 km where the tiles overlap, dNBR mixes the two tiles | the tiles were listed in a different order for different bands or dates | same order, 49MHS then 49MHT, in all six |
+| The Raster Calculator is slow and the network busy | it reads every pixel of twelve remote files | download the assets first |
+| **OK** stays grey in the Raster Calculator | no **Output layer** yet, or the expression is not valid (the line under it says which) | give an output file; pick band names from the **Raster Bands** list |
+| Burned area of about 5,600 km² | threshold 0.10 | 0.27, as fixed in section 4 |
+| The zoomed-out map draws slowly | no overviews | Build overviews (pyramids) |
+
+## What comes next
+
+Burned ground is one half of the Part III question. The other is the smoke, and smoke goes where the wind takes
+it. Chapter 10 opens the ERA5 wind and rain of 2019 as mesh layers.
+
+*Contains modified Copernicus Sentinel data 2019* (ledger L34).

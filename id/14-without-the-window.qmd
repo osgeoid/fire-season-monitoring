@@ -1,0 +1,295 @@
+---
+title: "Bab 14: Tanpa jendela"
+glance:
+  build: "rangkaian harian yang berjalan tanpa seorang pun di depan keyboard: `prepare_firms.py`, yang menambahkan file FIRMS hari itu ke musim tanpa menambahkan satu deteksi dua kali, `daily.py`, yang menjalankan setiap langkah melalui `qgis_process` dan menulis log, dan `daily.bat`, yang dijalankan Windows Task Scheduler setiap pagi"
+  needs: "skrip dari Bab 13"
+  time: "sekitar 120 menit"
+  level: "lanjut"
+translated-from: f11eacb00166
+---
+
+# Bab 14: Tanpa jendela
+
+Skrip Bab 13 memberi jawaban model, tetapi seseorang masih harus membuka QGIS, memilih layer, dan menekan Run. Buletin
+yang terbit setiap pagi tidak dapat menunggu hal itu. Bab ini menyingkirkan jendela itu: algoritme yang sama dijalankan dari baris perintah, deteksi hari itu diambil dari FIRMS lebih dulu, Windows menjalankan seluruh rangkaian pada waktu
+yang ditetapkan, dan sebuah log mencatat apa yang terjadi, terutama ketika ada yang tidak berjalan.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menjalankan algoritme, model, atau skrip Processing apa pun dengan `qgis_process`, dengan parameter yang diberikan
+  sebagai JSON;
+- menghindari dua jebakan saat menjalankannya dari Windows: `|` di path layer dan `\` di path skrip;
+- mengambil file FIRMS 24 jam terakhir dan menambahkannya ke musim tanpa menambahkan satu deteksi dua kali;
+- merangkai langkah-langkah dalam program Python kecil yang berhenti pada kegagalan pertama dan mencatat log;
+- menjadwalkan rangkaian itu dengan Windows Task Scheduler, dan membaca log-nya ketika rangkaian gagal;
+- memeriksa bahwa proses terjadwal menulis apa yang ditulis dialog.
+
+## 1. qgis_process
+
+QGIS memasang sebuah program baris perintah di sampingnya, `qgis_process`. Dengan installer OSGeo4W, program itu
+dijalankan oleh `qgis_process-qgis.bat` di folder `bin` instalasi, yang lebih dulu menyiapkan lingkungannya;
+contoh-contoh di bawah memakai nama itu. Buka **Command Prompt** dan pindah ke folder itu, atau tuliskan path
+lengkapnya.
+
+```
+qgis_process-qgis.bat --version
+qgis_process-qgis.bat list
+qgis_process-qgis.bat help native:stdbscanclustering
+```
+
+`--version` menyebutkan QGIS 4.4.0-Auckland dengan Qt 6.11.3, Python 3.12.16, dan GDAL 3.13.3 di sini (ledger L44).
+`list` mencetak setiap algoritme dari setiap provider, beserta id-nya; `help` mencetak parameter satu algoritme, tipenya,
+dan nilai-nilai yang diizinkan. `--version` menjawab dalam waktu kurang dari satu detik, tetapi setiap panggilan yang
+memerlukan algoritme lebih dulu memulai QGIS tanpa jendelanya: 17,8 detik untuk `list` di sini, 17,5 sampai 19,1 detik
+untuk `help`, dan 17 sampai 22 detik untuk proses singkat, sebagian besar sebelum pekerjaan apa pun dimulai (ledger
+L44). Rangkaian lima panggilan menghabiskan satu setengah menit hanya untuk memulai. Itu tidak masalah sekali sehari;
+untuk seribu file, itu menjadi masalah.
+
+Sebuah proses memberi parameter setelah `--`, masing-masing sebagai `NAME=value`:
+
+```
+qgis_process-qgis.bat run native:buffer -- INPUT=kabupaten.shp DISTANCE=1000 OUTPUT=buffer.gpkg
+```
+
+Setiap dialog Processing menuliskan baris ini untuk Anda: **Advanced > Copy as qgis_process Command** di bagian bawah
+dialog menaruhnya di clipboard, terisi dengan apa yang ada di dialog. Di sebelahnya, **Copy as JSON** memberi parameter
+yang sama sebagai JSON, yaitu bentuk yang dipakai bab ini.
+
+### Dua jebakan di Windows
+
+**`|` di path layer.** Layer di dalam GeoPackage ditulis `kalteng.gpkg|layername=kabupaten`. Di baris perintah
+Windows, `|` mengirim output satu program ke program lain, sehingga perintah itu rusak sebelum `qgis_process`
+melihatnya: bila ditulis tanpa tanda kutip, Command Prompt menjawab "'layername' is not recognized as an internal or
+external command, operable program or batch file." (ledger L44). Tanda kutip di sekeliling seluruh parameter,
+`"INPUT=C:/kalteng/data/kalteng.gpkg|layername=kabupaten"`, memang berhasil di sana; tetapi ekspresi memiliki tanda
+kutipnya sendiri, dan program yang membangun perintah menambahkan satu lapis kutipan lagi yang harus dibuat benar. Cara
+menghindari semua itu adalah memberi parameter sebagai JSON pada **standard input**, dengan `-` sebagai pengganti
+parameter:
+
+```
+qgis_process-qgis.bat run native:extractbyexpression - < extract.json
+```
+
+dengan `extract.json` berisi
+
+```json
+{
+  "inputs": {
+    "INPUT": "C:/kalteng/data/kalteng.gpkg|layername=hotspots_noaa20",
+    "EXPRESSION": "\"date_wib\" = to_date('2019-09-14')",
+    "OUTPUT": "C:/kalteng/daily/one_day.gpkg"
+  }
+}
+```
+
+File dengan bentuk ini, dengan `|` di input-nya dan tanda kutip di ekspresinya, berjalan di Command Prompt di sini
+dengan kode keluar 0 (ledger L44). Jawabannya juga kembali sebagai JSON, pada standard output, berisi input, sebuah
+`log`, dan `results`. Log itu memuat daftar bernama `info`, `warning`, dan `errors`, mana pun yang dihasilkan proses
+itu. Sebuah program dapat membaca semuanya, alih-alih membaca teks yang ditujukan untuk manusia. `"project_path"` di
+samping `"inputs"` membuka sebuah proyek lebih dulu, sehingga nama-nama layer dan layout proyek itu dapat dipakai.
+
+**`\` di path skrip.** File skrip atau model Processing dijalankan menurut path-nya, sebagai pengganti id algoritme.
+`qgis_process` memasukkan path itu ke dalam teks Python, tempat garis miring terbalik memulai escape sequence. Bila
+diberikan sebagai `C:\Users\...\qgis\fire_season_script.py`, kedua skrip tutorial ini gagal dengan "... is not a valid
+Processing script!" dan kode keluar 3221226505; path yang sama dengan `/` berhasil (ledger L44). Tulis path skrip
+dengan garis miring biasa: `C:/Users/.../qgis/fire_season_script.py`.
+
+## 2. Deteksi hari itu
+
+FIRMS menerbitkan deteksi 24 jam, 48 jam, dan 7 hari terakhir sebagai file CSV per wilayah, tanpa perlu kunci. Untuk
+Indonesia wilayahnya adalah South East Asia, dan VIIRS memiliki dua file: NOAA-20 (`J1_VIIRS_C2_SouthEast_Asia_24h.csv`)
+dan NOAA-21 (`J2_...`). File S-NPP sudah tidak ada lagi: pengiriman data baru Suomi NPP berhenti pada 2 November 2026,
+dan NASA mengarahkan penggunanya ke NOAA-20 dan NOAA-21 (ledger L43). Musim mulai 2027 dan seterusnya berasal dari
+NOAA-20 dan NOAA-21; musim 2019 dalam tutorial ini berasal dari S-NPP dan NOAA-20. Skrip Bab 13 menerima daftar satelit
+apa pun, jadi keduanya dapat dipakai.
+
+Kedua file yang diambil pada 19 Desember 2026 pukul 07.19 UTC (ledger L44):
+
+| File | Ukuran | Baris | Lintasan pertama dan terakhir (UTC) | Di Kalimantan Tengah |
+|---|---|---|---|---|
+| NOAA-20 | 100.550 byte | 1.196 | 18 Des 04.16 sampai 19 Des 03.57 | 14 |
+| NOAA-21 | 106.836 byte | 1.275 | 18 Des 03.17 sampai 19 Des 04.50 | 4 |
+
+File terkini ini tidak persis sama dengan file arsip Bab 2. Kolom-kolomnya adalah `latitude`, `longitude`,
+`bright_ti4`, `scan`, `track`, `acq_date`, `acq_time`, `satellite`, `confidence`, `version`, `bright_ti5`, `frp`, dan
+`daynight`: tidak ada `instrument` dan tidak ada `type`, `confidence` ditulis sebagai kata (`nominal`, `low`, `high`)
+alih-alih `n`, `l`, `h`, `version` bernilai `2.0NRT`, dan `acq_time` tetap memiliki nol di depannya, `0421` (ledger
+L44). Ekspresi Bab 3 membaca `acq_time` dengan `lpad(to_string(...), 4, '0')`, sehingga ekspresi itu memberi waktu yang
+sama dari kedua bentuk.
+
+### Menambahkan satu hari ke musim
+
+`qgis/prepare_firms.py` adalah skrip Processing yang mengerjakan Bab 3 pada satu file: skrip itu membaca CSV sebagai
+titik, menambahkan `t_utc`, `date_wib`, dan `hour_wib` dengan ekspresi Bab 3, memproyeksikan ulang ke EPSG:9489,
+mempertahankan deteksi yang berada di dalam sebuah kabupaten, dan menambahkan nama kabupatennya. Lalu skrip itu
+menambahkannya ke GeoPackage musim, dan bagian inilah yang penting untuk proses harian: file 24 jam hari ini bertumpang
+tindih dengan file kemarin, dan file yang sama mungkin diambil dua kali. Sebuah deteksi hanya ditambahkan jika di musim
+itu belum ada deteksi dengan satelit, tanggal, waktu, lintang, dan bujur (sampai lima desimal) yang sama. Skrip
+melaporkan empat angka: baris di file, baris di area, yang ditambahkan, dan yang sudah ada.
+
+Dijalankan melalui `qgis_process` pada kedua file terkini, lalu pada file NOAA-20 untuk kedua kalinya (ledger L44):
+
+| Proses | Detik | Baris | Di area | Ditambahkan | Sudah ada di musim |
+|---|---|---|---|---|---|
+| NOAA-20 | 31,1 | 1.196 | 14 | 14 | 0 |
+| NOAA-21 | 18,0 | 1.275 | 4 | 4 | 0 |
+| NOAA-20 lagi | 18,1 | 1.196 | 14 | 0 | 14 |
+
+**Pemeriksaan.** Skrip yang sama pada file arsip NOAA-20 tahun 2019 harus memberi deteksi Bab 3. Dari 181.138 baris,
+90.743 jatuh di sebuah kabupaten; proses kedua tidak menambahkan satu pun lagi. Dari 90.743 itu, 90.630 ber-`type` 0,
+dan inilah 90.630 baris `hotspots_noaa20` yang berada di sebuah kabupaten, identik dalam `t_utc`, `date_wib`,
+`hour_wib`, `kabupaten`, lintang, dan bujur (ledger L44). 113 sisanya adalah type 2 (73) dan type 3 (40), yang tidak
+disertakan Bab 2 dan 3. File terkini tidak memiliki kolom `type`, sehingga rangkaian harian tidak dapat menyingkirkannya;
+pada 2019 jumlahnya 0,12% dari deteksi NOAA-20 di provinsi.
+
+## 3. Rangkaian
+
+`qgis/daily.py` menyusun langkah-langkah secara berurutan. Ini Python biasa yang hanya memakai pustaka standar, dan
+setiap langkah GIS di dalamnya adalah satu `qgis_process run` dengan parameter sebagai JSON pada standard input:
+
+1. **fetch**: mengambil kedua file 24 jam, yang disimpan dengan tanggal di namanya (`2026-12-19_J1_VIIRS_...csv`);
+2. **prepare**: memasukkan masing-masing file ke GeoPackage musim tahun itu;
+3. **fire season**: skrip Bab 13, dari awal musim sampai hari itu, ke `today/`;
+4. **detections per day** dan **detections per day and kabupaten**, dengan Statistics by categories, untuk Bab 15;
+5. **bulletin**: layout Bab 15 yang diekspor ke PDF.
+
+Dengan `--day 2019-09-14` program ini melewati pengambilan dan berjalan pada kedua layer VIIRS Bab 3, dan begitulah
+bagian tutorial selanjutnya memakainya. Dengan `--no-export` program ini berhenti sebelum buletin. Dengan `--no-fetch` program ini menjalankan lagi sebuah hari terkini dari musim
+yang sudah disiapkan, tanpa mengunduh. Pengaturan di bagian atasnya berupa path: di mana QGIS berada, ke mana rangkaian
+menulis, dan di mana data Bab 1 dan 3 berada.
+
+Setiap langkah menulis ke log hari itu, `logs/2019-09-14.log`, sebelum dan sesudah berjalan:
+
+```
+--- fire season: qgis_process run C:/.../qgis/fire_season_script.py
+    inputs {"detections": [...], "area": ..., "season_start": "2019-07-01", "season_end": "2019-09-14", ...}
+    exit code 0, 44.3 s
+    results {"fire_events": ".../today/fire_events.gpkg", ...}
+```
+
+beserta peringatan dan galat yang dikembalikan `qgis_process`. Rangkaian berhenti pada langkah pertama yang kode
+keluarnya bukan 0, menulis `FAILED at '<step>'`, dan berakhir dengan kode keluar 1. Jika musim tidak memiliki deteksi,
+rangkaian berakhir dengan kode keluar 2 dan tanpa buletin, karena skrip Bab 13 berakhir dengan peringatannya dan tanpa
+output.
+
+Ada dua hal yang bukan kegagalan bagi `qgis_process`. Ekspor yang tidak menemukan halaman untuk diekspor berakhir dengan
+kode keluar 0 dan galat "No atlas features found" di log-nya, dan tidak menulis file apa pun (ledger L44). Jadi
+rangkaian memeriksa bahwa PDF-nya ada, dan gagal jika tidak ada. Selain itu, sebuah langkah bisa saja tidak pernah
+berakhir: bagian 5 menunjukkan satu contohnya. Jadi setiap langkah memiliki batas waktu, bawaannya 900 detik, dan
+setelah itu rangkaian menghentikan langkah tersebut dan gagal.
+
+## 4. Setiap pagi
+
+Windows menjalankan program pada waktu yang ditetapkan dengan **Task Scheduler**. Task Scheduler menjalankan sebuah
+program, bukan file Python, sehingga rangkaian ini memiliki pembungkus, `qgis/daily.bat`, yang mengatur path dan
+menjalankan `daily.py` dengan Python milik QGIS. Buka file itu dan ganti empat folder di bagian atasnya dengan folder
+Anda.
+
+Tugas terjadwal dimulai di `C:\Windows\System32`, bukan di folder file yang dijalankannya (ledger L44), sehingga
+`daily.bat` lebih dulu pindah ke foldernya sendiri dengan `cd /d "%~dp0"`. File itu juga berakhir dengan kode keluar
+`daily.py`: tanpa itu, file batch berakhir dengan kode perintah terakhirnya, dan Task Scheduler akan menampilkan
+rangkaian yang gagal sebagai keberhasilan.
+
+Buat tugasnya dari Command Prompt:
+
+```
+schtasks /Create /TN FireBulletin /SC DAILY /ST 14:30 /TR "C:\kalteng\qgis\daily.bat"
+```
+
+`/TN` adalah nama tugas, `/SC DAILY` menjalankannya setiap hari, `/ST` adalah waktunya, menurut zona waktu komputer itu sendiri, dan `/TR` programnya, seperti
+yang didaftar oleh `schtasks /Create /?` (ledger L44). Bila dibuat dengan cara ini, tugas berjalan sebagai Anda, dan
+hanya selama Anda log on: `/Query` menampilkan **Logon Mode: Interactive only** (ledger L44). Lihat tugas itu, jalankan
+sekarang, dan hapus dengan
+
+```
+schtasks /Query /TN FireBulletin /V /FO LIST
+schtasks /Run /TN FireBulletin
+schtasks /Delete /TN FireBulletin /F
+```
+
+Tugas yang sama dapat dilihat dan diubah di program **Task Scheduler** Windows.
+
+Kapan menjalankannya? File yang diambil pukul 07.19 UTC terakhir diubah pukul 06.43 dan 06.45 UTC (ledger L44).
+Rangkaian menulis tanggal Last-Modified setiap file ke log, sehingga log beberapa hari menunjukkan kapan file wilayah
+Anda berubah, dan waktu tugas dapat diatur sesudahnya.
+
+## 5. Proses terjadwal, dan apa yang salah
+
+Sebuah tugas uji, yang dibuat dengan `/SC ONCE` untuk dua menit kemudian, menjalankan file batch seperti `daily.bat`,
+pertama untuk hari terkini lalu untuk 14 September 2019 (ledger L44). Log-nya, dipersingkat:
+
+```
+=== task started 19/12/2026 14:48:02.07 as <user> in C:\Windows\System32
+--- fetch N20: ... 100,550 bytes, 1196 rows
+--- fetch N21: ... 106,836 bytes, 1275 rows
+--- prepare 2026-12-19_J1_VIIRS_C2_SouthEast_Asia_24h.csv: ...   exit code 0, 18.9 s
+--- prepare 2026-12-19_J2_VIIRS_C2_SouthEast_Asia_24h.csv: ...   exit code 0, 18.6 s
+--- fire season: ...                                              exit code 0, 19.6 s
+--- detections per day: ...                                       exit code 0, 18.8 s
+--- detections per day and kabupaten: ...                         exit code 0, 18.4 s
+--- bulletin: qgis_process run native:atlaslayouttopdf
+```
+
+lalu tidak ada apa-apa, selama lima menit. PDF-nya sudah ditulis pukul 14.50.59, 80 detik setelah langkah itu dimulai,
+dan sudah lengkap. Tetapi `qgis_process` tidak berakhir: program itu diam tanpa pekerjaan sampai dihentikan secara manual, karena rangkaian belum
+punya batas waktu, dan log mendapat `exit code 4294967295, 308.8 s` dan `FAILED at 'bulletin'`. Proses 2019 berperilaku sama.
+
+Membaca log mempersempit masalahnya ke satu langkah, dan mencoba layout tanpa masing-masing bagiannya mempersempitnya ke
+satu item: sebuah grafik yang ekspresi datanya memanggil `aggregate()`. Bab 15 menjelaskan sebabnya, dan membangun
+grafik itu tanpa `aggregate()`; dengan perubahan itu ekspor yang sama selesai dalam 32 sampai 34 detik (ledger L45).
+Pelajaran untuk bab ini adalah batas waktu setiap langkah: tanpanya, rangkaian yang macet tidak pernah menulis
+`FAILED`, dan tidak ada yang tahu mengapa buletin tidak terbit.
+
+## 6. Pemeriksaan: proses terjadwal dibandingkan dengan dialog
+
+Output fire season dari proses terjadwal untuk 14 September 2019, di `today/`, dibandingkan dengan skrip yang sama yang
+dijalankan di sini dari Python dengan input yang sama, yang memang dilakukan dialognya (ledger L44):
+
+| Output | Terjadwal | Di sini | Baris identik |
+|---|---|---|---|
+| Fire events | 1.415 | 1.415 | ya |
+| Events on peat | 483 | 483 | ya |
+| Events off peat | 932 | 932 | ya |
+| Detections with peat | 92.235 | 92.235 | ya |
+
+dibandingkan pada field yang sama seperti di Bab 13. Baris perintah, penjadwal, dan dialog menjalankan algoritme yang
+sama pada data yang sama, dan memberi jawaban yang sama.
+
+Setelah ekspornya diperbaiki, seluruh rangkaian untuk 14 September 2019 berjalan melalui `daily.bat` dalam 2 menit 4
+detik: 46,7 detik untuk fire season, 20,9 dan 22,3 detik untuk kedua tabel, dan 34,0 detik untuk buletin, masing-masing
+termasuk waktu memulai `qgis_process` (ledger L44). Hari yang musimnya belum dimulai, 1 Juni 2019, berakhir dengan peringatan skrip di log,
+`no bulletin`, dan kode keluar 2, dan `daily.bat` meneruskan angka 2 itu.
+
+![Buletin pertama dari data terkini, 19 Desember 2026: satu deteksi NOAA-21 di Kapuas pada hari itu, 18 dalam musim sejauh ini.](images/14-live.png){fig-alt="Halaman buletin A4 berjudul Fire bulletin, Kalimantan Tengah, Saturday 19 December 2026: VIIRS detections (NOAA-21, 375 m) and the fire events they form since 18 December. Peta provinsi menampilkan satu deteksi merah pada hari itu di dekat batas Kapuas dan Barito Selatan, serta beberapa deteksi abu-abu dari hari sebelumnya di utara dan tengah. The day in numbers: 1 detections, 0 of them on peat (0%). Most in Kapuas. 0 fire events burning on the day. Since 18 December: 18 detections in 0 fire events. Sebuah tabel mendaftar Kapuas, 1 deteksi, 0% di gambut. Dua diagram batang menampilkan 17 deteksi di luar gambut pada 18 Desember dan 1 pada 19 Desember. Tabel kejadian kebakaran memiliki baris judul dan tidak memiliki baris data."}
+
+Rangkaian dengan data terkini, dari tugas yang sama, menghasilkan halaman di atas: pada 19 Desember 2026 (WIB) ada satu
+deteksi, oleh NOAA-21, di Kapuas, setelah 17 deteksi pada 18 Desember, tidak satu pun di gambut dan terlalu sedikit
+untuk membentuk kejadian kebakaran (ledger L44). Ini hari yang tenang di musim hujan. Layout yang sama pada 14 September
+2019 adalah Bab 15.
+
+## Checkpoint
+
+Anda siap untuk Bab 15 bila semua hal ini benar:
+
+1. `qgis_process-qgis.bat run` menjalankan `fire_season_script.py`, dengan parameter yang diberikan sebagai JSON pada
+   standard input.
+2. `daily.py --day 2019-09-14 --no-export` menulis enam file `today/` dan log yang berakhir dengan `done, no export`.
+3. `prepare` kedua atas file FIRMS yang sama menambahkan 0 deteksi.
+4. Sebuah tugas di Task Scheduler menjalankan `daily.bat`, dan log-nya ada di folder `logs`.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| `'layername' is not recognized as an internal or external command` | tanda garis tegak di baris perintah | parameter sebagai JSON pada standard input |
+| "is not a valid Processing script!" | `\` di path skrip | garis miring biasa |
+| Tugas menampilkan Last Result 0, tetapi tidak ada buletin | file batch berakhir dengan kode baris terakhirnya | `exit /b` dengan kode `daily.py` |
+| Tugas tidak dapat menemukan `daily.py` | tugas dimulai di `C:\Windows\System32` | `cd /d "%~dp0"` di file batch |
+| Ekspor berakhir dengan kode 0, tetapi tidak ada PDF | tidak ada halaman yang cocok dengan filter: "No atlas features found" di log | periksa bahwa hari itu memiliki deteksi; rangkaian gagal bila PDF tidak ada |
+| Sebuah langkah tidak pernah berakhir, padahal PDF-nya ada | `qgis_process` macet saat keluar (Bab 15) | batas waktu langkah menghentikannya; perbaiki layout-nya |
+| Tugas tidak berjalan | Anda sedang log off | **Interactive only** berjalan selama Anda log on |
+
+## Selanjutnya
+
+Rangkaian ini berakhir dengan PDF yang dirancang di Bab 15: peta hari itu, angka-angka hari itu dan musim itu, serta
+grafik, dari satu layout yang mengisi dirinya sendiri dari file-file hari itu.

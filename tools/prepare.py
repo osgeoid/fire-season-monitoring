@@ -12,6 +12,9 @@ Everything it writes is generated, gitignored and rewritten on each run:
   _translation-status.json    for each translated chapter: current, stale or unstamped
                               (read by assets/translation-status.lua, which adds a notice to stale pages)
   en/sources.qmd, id/...      the sources page, from ledger.md, when that file exists
+
+Not generated, but placed in each sidebar when it exists: en/toolbox.qmd and id/toolbox.qmd, the coverage page of
+the Processing toolbox.
 """
 import json
 import re
@@ -175,9 +178,16 @@ def main() -> None:
         for lang in LANGS:
             left.append({"href": f"{lang}/sources.qmd", "text": f'<span class="{lang}-only">{TEXT[lang]["sources"]}</span>'})
     for lang in LANGS:
-        contents = [f"{lang}/index.qmd"] + [{"href": page_for(ch, lang), "text": nav_label(ch, lang)} for ch in chs]
+        contents = [f"{lang}/index.qmd"]
+        for ch in chs:                                  # a chapter with `part` in tutorial.yml begins a new group
+            if ch["part"]:
+                contents.append({"section": ch["part"]["title"][lang], "contents": []})
+            group = contents[-1]["contents"] if isinstance(contents[-1], dict) and "section" in contents[-1] else contents
+            group.append({"href": page_for(ch, lang), "text": nav_label(ch, lang)})
         if has_ledger:
             contents.append(f"{lang}/sources.qmd")
+        if (ROOT / lang / "toolbox.qmd").exists():     # the coverage page of the Processing toolbox (series rule 4)
+            contents.append(f"{lang}/toolbox.qmd")
         sidebars.append({"id": lang, "style": "floating", "contents": contents})
     nav = {"website": {"navbar": {"left": left}, "sidebar": sidebars}}
     write(ROOT / "_nav.yml", "# Written by tools/prepare.py from tutorial.yml. Do not edit.\n"
@@ -186,8 +196,12 @@ def main() -> None:
     # Chapter tables for the home pages.
     for lang in LANGS:
         t = TEXT[lang]
-        rows = [f"| | {t['col_chapter']} | {t['col_summary']} |", "|---|---|---|"]
+        head = [f"| | {t['col_chapter']} | {t['col_summary']} |", "|---|---|---|"]
+        rows = [] if chs and chs[0]["part"] else list(head)
         for ch in chs:
+            if ch["part"]:
+                question = (ch["part"].get("question") or {}).get(lang)      # optional: "I. Places: Where?"
+                rows += ["", f"### {ch['part']['title'][lang]}" + (f": {question}" if question else ""), "", *head]
             target = page_for(ch, lang)[3:]            # relative to the language folder
             rows.append(f"| {ch['n']} | [{ch['title'][lang]}]({target}) | {ch['summary'][lang]} |")
         write(ROOT / lang / "_chapters.md",

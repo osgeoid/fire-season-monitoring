@@ -11,10 +11,12 @@ project:
     - "id/*.qmd"
     - "id/*.ipynb"
     - "id/untranslated/*.qmd"
+    - "!temp/"                     # drafts; "index.qmd" above would otherwise match temp/**/index.qmd too
   resources:
     - assets/fonts/
     - assets/brand/
     - sample-data/
+    - qgis/
 
 # Written by tools/prepare.py from tutorial.yml: the chapter menus in the navbar and one sidebar per
 # language. Do not edit _nav.yml; edit tutorial.yml.
@@ -35,17 +37,17 @@ filters:
   - assets/ledger-links.lua
   - assets/callouts.lua
 osgeoid:
-  site-url: https://osgeo.id/tutorial-template/
+  site-url: https://osgeo.id/fire-season-monitoring/
 
 website:
-  title: "Tutorial template"
-  site-url: https://osgeo.id/tutorial-template/
+  title: "QGIS Advanced: Automated Fire Season Monitoring"
+  site-url: https://osgeo.id/fire-season-monitoring/
   favicon: assets/brand/osgeoid-emblem-circle.png
   page-navigation: true
   search:
     location: navbar
     type: overlay
-  repo-url: https://github.com/osgeoid/tutorial-template
+  repo-url: https://github.com/osgeoid/fire-season-monitoring
   repo-branch: main
   repo-actions: [source, issue]
 
@@ -64,7 +66,7 @@ website:
       - href: https://osgeo.id/
         text: osgeo.id
       - icon: github
-        href: https://github.com/osgeoid/tutorial-template
+        href: https://github.com/osgeoid/fire-season-monitoring
         aria-label: GitHub
 
   page-footer:
@@ -77,7 +79,7 @@ website:
       <span class="t-en">Text under</span><span class="t-id">Teks berlisensi</span>
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
       <span class="t-en">code under</span><span class="t-id">kode berlisensi</span>
-      <a href="https://github.com/osgeoid/tutorial-template/blob/main/LICENSE">MPL 2.0</a>
+      <a href="https://github.com/osgeoid/fire-season-monitoring/blob/main/LICENSE">MPL 2.0</a>
 
 format:
   html:
@@ -93,6 +95,7 @@ format:
     html-math-method: mathml
     code-overflow: wrap
     code-copy: true
+    lightbox: true          # click a figure to see it large
     include-after-body:
       - assets/html/lang-switcher.html
       # Consent banner and visitor statistics, shared by osgeo.id and all its tutorials. It is

@@ -1,0 +1,19 @@
+chapter 1 state: project CRS EPSG:9489, layers ['kabupaten', 'provinsi']
+csv layer: 182772 rows; fields latitude double, longitude double, bright_ti4 double, scan double, track double, acq_date date, acq_time integer, satellite text, instrument text, confidence text, version integer, bright_ti5 double, frp double, daynight text, type integer; spatial index Present
+hotspots_snpp: 180850 features, 91746 in the province
+hotspots_noaa20: 177103 features, 90630 in the province
+hotspots_modis: 39627 features, 19295 in the province
+merge inputs: [('hotspots_snpp', 'C:\\TEMP\\qgis-shots-kx5ah_96\\work\\kalteng\\data\\kalteng.gpkg|layername=hotspots_snpp', 180850), ('hotspots_noaa20', 'C:\\TEMP\\qgis-shots-kx5ah_96\\work\\kalteng\\data\\kalteng.gpkg|layername=hotspots_noaa20', 177103)]
+merge straight into the GeoPackage (GUI): 180850 features; feedback 0 messages, first []
+merge to a temporary layer (GUI): 357953; fid values distinct 180850
+temporary merge, Drop field(s) fid, into the GeoPackage (GUI): 357953
+viirs 357953 fields ['hour_wib', 'layer', 'path']; viirs_season 181386
+native:mergevectorlayers: 'Merge vector layers' in 'Vector general'; LAYERS='Input layers'; CRS='Destination CRS'; OUTPUT='Merged'; ADD_SOURCE_FIELDS='Add source layer information (layer name and path)'; outputs OUTPUT='Merged'
+native:extractbyexpression: 'Extract by expression' in 'Vector selection'; INPUT='Input layer'; EXPRESSION='Expression'; OUTPUT='Matching features'; FAIL_OUTPUT='Non-matching'; outputs OUTPUT='Matching features', FAIL_OUTPUT='Non-matching'
+native:dbscanclustering: 'DBSCAN clustering' in 'Vector analysis'; INPUT='Input layer'; MIN_SIZE='Minimum cluster size'; EPS='Maximum distance between clustered points'; DBSCAN*='Treat border points as noise (DBSCAN*)'; FIELD_NAME='Cluster field name'; SIZE_FIELD_NAME='Cluster size field name'; OUTPUT='Clusters'; outputs OUTPUT='Clusters', NUM_CLUSTERS='Number of clusters'
+native:stdbscanclustering: 'ST-DBSCAN clustering' in 'Vector analysis'; INPUT='Input layer'; DATETIME_FIELD='Date/time field'; MIN_SIZE='Minimum cluster size'; EPS='Maximum distance between clustered points'; EPS2='Maximum time duration between clustered points'; DBSCAN*='Treat border points as noise (DBSCAN*)'; FIELD_NAME='Cluster field name'; SIZE_FIELD_NAME='Cluster size field name'; OUTPUT='Clusters'; outputs OUTPUT='Clusters', NUM_CLUSTERS='Number of clusters'
+05-dbscan: labels ['Clusters', 'Input layer', 'Minimum cluster size', 'Maximum distance between clustered points']; spin boxes [('', '5'), ('', '750.000000')]; combos ['viirs_season [EPSG:9489]', 'meters']; lines ['5', '750.000000']; checks [('Open output file after running algorithm', True), ('Selected features only', False)]
+DBSCAN: 1384 clusters, largest 1005 with 22416, kabupaten {'Pulang Pisau'}, WIB days 2019-07-05 to 2019-11-30 (119 with a detection); view 49937 x 40085 m
+05-stdbscan: labels ['Clusters', 'Input layer', 'Date/time field', 'Minimum cluster size', 'Maximum distance between clustered points', 'Maximum time duration between clustered points']; spin boxes [('', '5'), ('', '750.000000'), ('', '48.000000')]; combos ['viirs_season [EPSG:9489]', 't_utc', 'meters', 'hours']; lines ['5', '750.000000', '48.000000']; checks [('Open output file after running algorithm', True), ('Selected features only', False)]
+ST-DBSCAN 48 h: viirs_events 181386; events with a detection in the view: 157
+05-check: expression 'count_distinct("CLUSTER_ID")'; preview ['Preview:', '3003', 'Result', 'Feature']

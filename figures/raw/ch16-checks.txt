@@ -1,0 +1,10 @@
+expression floor((110.7326 + 180) / 360 * 2^11) -> 1653.0
+expression floor((115.8494 + 180) / 360 * 2^11) -> 1683.0
+expression floor((1 - ln(tan(radians(0.7910)) + 1 / cos(radians(0.7910))) / pi()) / 2 * 2^11) -> 1019.0
+expression floor((1 - ln(tan(radians(-3.5427)) + 1 / cos(radians(-3.5427))) / pi()) / 2 * 2^11) -> 1044.0
+season.mbtiles as a raster layer: valid True, provider gdal, 7451 x 6315, bands 4, crs EPSG:3857
+16-dialog: 'Dialog'; labels ['Output directory', 'Output HTML (Leaflet) [optional]', 'Extent', 'Minimum zoom', 'Maximum zoom', 'Background color [optional]', 'Tile format', 'Tile width', 'Tile height']
+16-writer: detections layer valid True, 181,386 features
+16-writer: buttons '…' 6; labels ['Destination MBTiles', 'Input layers', 'Minimum zoom level', 'Maximum zoom level', 'Extent [optional]', 'Metadata: Name [optional]', 'Metadata: Description [optional]', 'Metadata: Attribution [optional]', 'Metadata: Version [optional]', 'Metadata: Type [optional]', 'Metadata: Center [optional]']
+16-writer: parents of the '…' buttons ['QWidget', 'QWidget', 'QWidget', 'QgsProcessingLayerOutputDestinationWidget', 'QgsProcessingVectorTileWriterLayersWidget', 'QWidget']
+16-writer after the click: visible labels [' Input layers ']; buttons ['OK', 'Select All', 'Clear Selection', 'Toggle Selection', 'Configure Layer…', 'Copy Layer', 'Cancel', 'Run', 'Close', 'Help', 'Advanced', 'Run as Batch Process…']

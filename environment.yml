@@ -1,15 +1,14 @@
-# Environment for running the chapters. Create it with:  conda env create -f environment.yml
-# (or mamba / micromamba). Add the packages your own chapters need, and record the versions you tested.
-# The example chapter was run on Windows 11 with Python 3.14, pandas 3.1.1 and matplotlib 3.11.2.
-name: tutorial
+# Python for the helper scripts of this repository. The chapters themselves need only QGIS; the scripts in qgis/,
+# and the three in sample-data/ that use GDAL, run with the Python of QGIS. Create it with:  conda env create -f environment.yml   (or mamba / micromamba)
+# The scripts were run on Windows 11 with Python 3.12.10, geopandas 1.1.2, rasterio 1.5.0, matplotlib 3.10.8,
+# Pillow 12.1.0 and pyyaml 6.0.3.
+name: fire-season-monitoring
 channels:
   - conda-forge
 dependencies:
   - python>=3.11
-  - pandas
-  - matplotlib
-  - pyyaml
-  - jupyterlab
-  - ipykernel
-  - nbformat
-  - nbclient
+  - pyyaml        # tools/: building the website
+  - pillow        # figures/annotate.py: marks on the screenshots; figures/hero.py
+  - geopandas     # sample-data/ and figures/hero.py: cutting and measuring the data (with pyogrio, shapely, pyproj)
+  - rasterio      # sample-data/ and figures/hero.py: reading the peat map and the rasters
+  - matplotlib    # figures/hero.py: drawing the hero image

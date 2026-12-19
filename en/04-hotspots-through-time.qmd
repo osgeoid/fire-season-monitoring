@@ -1,0 +1,227 @@
+---
+title: "Chapter 4: Hotspots through time"
+glance:
+  build: "`hotspots_snpp` driven by the temporal controller day by day in WIB, an animation of the season, a kernel density raster and a layer `hex_day` of hexagons counted per day"
+  needs: "the project of Chapter 3"
+  time: "about 75 minutes"
+  level: "advanced"
+---
+
+# Chapter 4: Hotspots through time
+
+The map of Chapter 2 put a whole year on one sheet: 91,746 red dots, and nothing to say that the dots in the south
+came in September and those in the north in March. This chapter gives the map its time back. It plays the season day
+by day with the temporal controller, exports it as an animation, and then turns the dots into something a reader can
+compare from day to day: density, smoothed over a raster or counted in hexagons.
+
+Every day here is a day in WIB, from the field `date_wib` of Chapter 3. That choice meets the time-zone trap once
+more, in the controller itself, and section 2 shows where.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- make a layer temporal from a date field, and say which features a frame shows;
+- set the temporal controller's range and step, knowing in which time zone it shows them;
+- export a season as a sequence of map images;
+- render points as a heatmap, and say why it is a picture and not a measurement;
+- make a kernel density raster whose values are detections per km², and check that it holds every detection;
+- count points per hexagon and per day, and animate the result.
+
+## 1. A layer that knows its time
+
+Keep the province only: give `hotspots_snpp` the provider filter `"kabupaten" IS NOT NULL` (right-click > **Filter…**),
+as in Chapter 2.
+
+Open **Layer Properties > Temporal** and tick **Dynamic Temporal Control**:
+
+- **Configuration**: **Single Field with Date/Time**;
+- **Limits**: **Include Start, Exclude End (default)**;
+- **Field**: `date_wib`;
+- **Event duration**: 1.00 **Days**;
+- **Accumulate features over time**: not ticked.
+
+![The Temporal page of hotspots_snpp: each detection lasts one day from its date_wib.](images/04-temporal.png){fig-alt="The Temporal page of the layer properties of hotspots_snpp, with Dynamic Temporal Control ticked. Configuration is Single Field with Date/Time and Limits is Include Start, Exclude End (default). The help text says a feature is rendered when its field value falls within the map's temporal range, from Field ≤ t < Field + duration. Field is date_wib, Event duration 1.00 Days, and Accumulate features over time is not ticked."}
+
+The page says what that means: a feature is drawn when its field value ≤ t < field value + duration. Each detection
+is shown for the whole of its WIB day, and on no other. A clock icon now stands next to the layer in the Layers panel.
+
+## 2. The temporal controller
+
+Open the **Temporal Controller** panel with the clock button on the toolbar. Click the third button in the panel,
+**Animated temporal navigation**. Set:
+
+- **Animation range**: `2019-07-01 00:00:00` **to** `2019-12-01 00:00:00`;
+- **Step**: 1.000 **days**.
+
+The range from 1 July to 1 December in steps of one day has 153 frames, one per day of the season (ledger L27). Drag
+the slider, or use the buttons, to the frame `2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00`.
+
+![The temporal controller on 14 September 2019.](images/04-controller.png){fig-alt="QGIS with the Temporal Controller panel above the map. Animated navigation is on, the current frame reads 2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00, the slider is just past the middle, the animation range is 2019-07-01 00:00:00 to 2019-12-01 00:00:00 and the step 1.000 days. The map shows the detections of hotspots_snpp on that WIB day as red dots over the beige kabupaten: dense in the south and south-east, scattered in the centre, and almost none in the north. In the Layers panel hotspots_snpp carries a clock icon."}
+
+**Check the frame.** Open the attribute table of `hotspots_snpp` and choose **Show Features Visible on Map** at the
+bottom left. The table follows the controller: on the frame of 14 September it has 6,505 rows (ledger L27), the count
+of that WIB day in Chapter 3. Step to another day and the table follows.
+
+**Do not press Set to Full Range.** The button next to the range takes the first and last date of the layer. On the
+author's computer, set to WIB, it set the range to start at `2019-01-03 17:00:00`, and every frame then ran from 17:00
+to 17:00: the frame of 14 September showed 8,094 detections, those of 14 **and** 15 September (ledger L27).
+
+Why 17:00? The two boxes of the range hold times in UTC, though they do not say so. A date such as 4 January is
+midnight in the computer's own time, and midnight WIB is 17:00 UTC the day before. When you type the range, you type
+midnight, and with a date field each frame then covers one date. What the button fills in depends on the computer's
+time zone; what you type does not. It is the lesson of Chapter 3 again: know which clock a time is on.
+
+**Accumulate.** Tick **Accumulate features over time** on the Temporal page and every frame shows all detections from
+the start of the range to the end of the frame: 48,201 by the end of 14 September (ledger L27). Untick it again for
+the rest of the chapter.
+
+## 3. The season as an animation
+
+The last button of the controller, **Export Animation**, opens **Export Map Animation**, which writes one image per
+frame. Give a **Template** such as `kalteng####.png`, where `####` becomes the frame number, and an **Output
+directory**. Under **Map Settings**, **Extent** takes the current map view; **Map Canvas Extent** resets it to that
+if you have changed it, and **Output width** and **Output height** set the size of each image. Under **Temporal
+Settings**, **Range** and **Step (frame length)** come from the controller: 2019-07-01 to 2019-12-01 in steps of one
+day. **Save** writes one image for each of the 153 frames.
+
+![The Export Animation dialog.](images/04-export.png){fig-alt="The Export Map Animation dialog. Template is kalteng####.png and Output directory is empty. Under Map Settings, the Extent (current: map view) group gives North, West, East and South coordinates, with buttons to calculate it from a layer, a layout map or a bookmark, Map Canvas Extent and Draw on Canvas. Output width 1098 px, Output height 539 px, and Draw active decorations ticked. Under Temporal Settings, Range 2019-07-01 00:00:00 to 2019-12-01 00:00:00, Step (frame length) 1.000 days, and Cumulative range not ticked. Buttons Save, Cancel and Help."}
+
+QGIS writes images, not a video. Joining them into a video or an animated GIF needs another program; the images are
+the open, lossless part of the job, and Chapter 14 makes them without opening QGIS.
+
+Before exporting, add the date to the map: **View > Decorations > Title Label…**, text
+`[% format_date(@map_start_time, 'd MMMM yyyy') %]`. `@map_start_time` is the start of the frame being drawn (ledger
+L27), so each image carries its own day, if **Draw active decorations** is ticked in the export dialog.
+
+## 4. A heatmap: density as a picture
+
+Dots on top of each other hide how many there are. On 14 September, 6,505 detections fell on a few hundred square
+kilometres; on the map they are a few red smudges.
+
+Switch the controller off (first button, **Turn off temporal navigation**). The rest of the chapter works on the season
+only, as a layer of its own: **Processing Toolbox > Vector selection > Extract by expression** on `hotspots_snpp`, with
+
+```
+"kabupaten" IS NOT NULL
+AND "date_wib" >= to_date(@season_start)
+AND "date_wib" <= to_date(@season_end)
+```
+
+and the output kept as a temporary layer named `snpp_season`: 91,256 points, the season by WIB date (ledger L27). The
+provider filter of `hotspots_snpp` cannot do this: as Chapter 2 warned, the GeoPackage's SQL has no `to_date` and no
+`@season_start`, and the layer would show nothing.
+
+Hide `hotspots_snpp`. In the **Symbology** of `snpp_season`, choose **Heatmap** instead of Single Symbol, **Radius** 5000 **Map Units**, and a
+colour ramp from light to dark red. Edit the ramp so that its first colour is fully transparent: otherwise the colour of
+zero is painted over the whole canvas and hides the map beneath.
+
+![The season as a heatmap with a radius of 5 km.](images/04-heatmap.png){fig-alt="QGIS with the temporal controller showing Temporal navigation disabled. Over the beige kabupaten of Kalimantan Tengah, snpp_season is drawn as a heatmap: faint red blurs across much of the south of the province, and a few dark red patches, the darkest in the south-east. The legend of snpp_season is a ramp from Minimum to Maximum, white to dark red."}
+
+The heatmap renderer draws, around every point, a bump that fades to nothing at 5 km, adds the bumps up, and colours
+the sum. It is fast and it looks right. But it is a way of drawing, not a layer: it has no values you can query,
+and its colours are stretched to whatever is on screen, so the same place gets another colour when you zoom. Give the
+radius in **Map Units**: in millimetres, the bump would be a fixed size on the screen and cover another distance on
+the ground at every scale.
+
+## 5. Kernel density: density as a measurement
+
+**Processing Toolbox > Interpolation > Heatmap (Kernel Density Estimation)** does the same sum, but into a raster with
+values:
+
+- **Point layer**: `snpp_season` (91,256 points);
+- **Radius**: 5000 meters;
+- **Output raster size**: **Pixel size X** and **Y** 500;
+- under **Advanced Parameters**, **Kernel shape** Quartic and **Output value scaling** **Scaled**.
+
+![The Kernel Density dialog.](images/04-kde.png){fig-alt="The Heatmap (Kernel Density Estimation) dialog. Point layer snpp_season [EPSG:9489], Radius 5000.000000 meters, and under Output raster size Rows 900, Columns 1141, Pixel size X 500.000000 and Pixel size Y 500.000000. Advanced Parameters is collapsed. The output Heatmap is saved to a temporary file. The help panel on the right describes the algorithm."}
+
+Save it into the project folder as `heatmap_snpp_season.tif` and style it with **Singleband pseudocolor**: **Min**
+0.000001, **Max** the layer's maximum, a yellow to red ramp, and **Clip out of range values** ticked, so the cells
+below one detection per km² are not drawn.
+
+![Kernel density of the season, detections per m².](images/04-kde-map.png){fig-alt="The kernel density raster heatmap_snpp_season over the beige kabupaten, coloured from yellow at 0.000001 to red at 0.000054, with cells below the minimum not drawn. Yellow patches spread over the south of the province, and the reddest spots lie in the south-east and near the south coast. The temporal controller is disabled."}
+
+**What the values are.** With **Scaled**, each point's bump has a volume of 1: it spreads one detection over the
+circle of 5 km around it. A cell's value is then detections per square metre, and the highest cell, 0.0000539, is 53.9
+detections per km² (ledger L27). With **Raw**, each bump is 1 at its centre and its volume is π r² / 3, about 26.2 km²
+for 5 km: the values are sums of weights, with no unit.
+
+**Check: the raster holds every detection.** If each bump has a volume of 1, the sum of all cells times the area of
+one cell must be the number of points. **Processing Toolbox > Raster analysis > Raster layer statistics** gives the sum
+of the cells; times 250,000 m² (500 m × 500 m) it gives 91,256.0, the season's detections exactly (ledger L27). The same
+holds at a radius of 10 km and at a pixel of 250 m: the scaling keeps the total, and the radius only decides how far
+each detection is spread.
+
+## 6. Hexagons per day
+
+A raster smooths. Sometimes a count is wanted instead: how many detections fell in this piece of land on this day.
+Hexagons are a good piece: all of the same size, each with six neighbours at the same distance.
+
+**Processing Toolbox > Vector creation > Create grid**: **Grid type** Hexagon (Polygon), **Grid extent** from the layer
+`kabupaten`, **Horizontal spacing** and **Vertical spacing** 5000 meters, **Grid CRS** EPSG:9489.
+
+![The Create grid dialog.](images/04-grid.png){fig-alt="The Create grid dialog. Grid type Hexagon (Polygon), Grid extent 470287.9625,1040149.3993,9608367.1891,10087635.8581 [EPSG:9489], Horizontal spacing and Vertical spacing 5000.000000 meters, both overlays 0, Grid CRS EPSG:9489 - SRGI2013 / UTM zone 49S, and the output Grid as a temporary layer."}
+
+The grid has 12,672 hexagons over the extent of the province, each 5,774 m wide, 5,000 m high, 21.65 km² (ledger L27).
+Keep those that touch the province: **Extract by location**, **intersect** `kabupaten`, 7,402 hexagons. Then, the
+lesson of Chapter 2, answer the spatial question once and store it:
+
+1. **Join attributes by location**: `snpp_season` **are within** the hexagons, **Fields to add**
+   `id`, **Joined field prefix** `hex_`. Every one of the 91,256 points gets a `hex_id`. It is the slowest step of
+   the chapter, about two minutes (ledger L27).
+2. **Statistics by categories** on the joined points, **Field(s) with categories** `hex_id` **and** `date_wib`: one
+   row per hexagon and day, 18,519 rows, with a `count` that adds up to 91,256.
+3. **Vector general > Join attributes by field value**: **Input layer** the hexagons, **Table field** `id`, **Input
+   layer 2** the statistics, **Table field 2** `hex_id`, **Layer 2 fields to copy** `date_wib` and `count`, **Join
+   type** **Create separate feature for each matching feature (one-to-many)**, **Discard records which could not be
+   joined** ticked. Save it into `kalteng.gpkg` as `hex_day`.
+
+`hex_day` has 18,519 polygons, one hexagon for every day it had a detection (ledger L27). Make it temporal exactly as
+in section 1 (field `date_wib`, 1 day), style it **Graduated** on `count`, and switch the controller on again.
+
+![Hexagons of 5 km on 14 September 2019.](images/04-hex.png){fig-alt="The temporal controller on the frame 2019-09-14 00:00:00 ≤ t < 2019-09-15 00:00:00, with the animation range 2019-07-01 00:00:00 to 2019-12-01 00:00:00 and a step of 1 day. The map shows the hexagons of hex_day that had a detection that day, over the kabupaten, in five classes from 1 - 5 in pale yellow to 105 - 185 in dark red. Most are pale and scattered over the south and centre; the dark red ones are grouped in the south-east."}
+
+On 14 September, 689 hexagons had a detection, and they add up to 6,505; the busiest held 185 detections in one day
+(ledger L27). Over the whole season, 3,044 of the 7,402 hexagons had at least one.
+
+Only the first step is slow: it is the spatial question. Once each point carries its `hex_id`, Statistics by categories
+and Join attributes by field value take under a second each (ledger L27), because they only compare values.
+
+## 7. Check: the frames against the days
+
+| Route | 14 September | Season |
+|---|---|---|
+| the controller's frame, Show Features Visible on Map | 6,505 | 91,256 over 153 frames |
+| Statistics by categories on `date_wib` (Chapter 3), July to November | 6,505 | 91,256 |
+| `hex_day`, sum of `count` | 6,505 | 91,256 |
+| kernel density, sum × cell area | | 91,256.0 |
+
+Ledger L27. For every one of the 153 days, the frame shows as many detections as Chapter 3 counted for that WIB date;
+no day differs.
+
+## Checkpoint
+
+You are ready for Chapter 5 when all of these are true:
+
+1. `hotspots_snpp` is temporal on `date_wib` with a duration of 1 day.
+2. The controller runs from `2019-07-01 00:00:00` to `2019-12-01 00:00:00` in steps of 1 day: 153 frames.
+3. On the frame of 14 September, Show Features Visible on Map gives 6,505 rows.
+4. `heatmap_snpp_season.tif`, summed and multiplied by 250,000, gives 91,256.
+5. `kalteng.gpkg` holds `hex_day`, 18,519 polygons whose `count` adds up to 91,256.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Every frame shows two days | the range starts at 17:00, e.g. after **Set to Full Range** | type `00:00:00` in both boxes |
+| The map shows everything in every frame | the controller is in fixed-range mode, or the layer is not temporal | **Animated temporal navigation**; **Dynamic Temporal Control** |
+| The heatmap changes colour when you zoom | that is how the renderer works | use the kernel density raster to compare |
+| The heatmap bumps are tiny | **Radius** in millimetres | **Map Units** |
+| Kernel density sum × 250,000 gives about 2.4 × 10¹², not 91,256 | **Output value scaling** Raw | **Scaled** |
+| `snpp_season` is empty, or the season filter shows no feature | the filter was set in the Query Builder | **Extract by expression** |
+| `hex_day` has 7,402 features | the join was one-to-one | one-to-many |
+| Title label shows `@map_start_time` literally | the text lacks `[% %]` | `[% format_date(@map_start_time, 'd MMMM yyyy') %]` |
+
+## What comes next
+
+The map now moves through the season, and the hexagons show where it burned day by day. Chapter 5 asks a different
+question of the same detections: which of them belong to one fire, and how many fires there were.

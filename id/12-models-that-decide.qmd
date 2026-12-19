@@ -1,0 +1,239 @@
+---
+title: "Bab 12: Model yang mengambil keputusan"
+glance:
+  build: "dua model: `fire_events`, yang mengubah kumpulan deteksi apa pun menjadi kejadian kebakaran seperti di Bab 5 dan 6, dan `fire_season`, yang menerima kedua layer VIIRS, sebuah area, sebuah musim, dan peta gambut, memutuskan apakah ada yang perlu diklaster, menjalankan `fire_events` di dalam dirinya, dan memberi kejadian di gambut dan di luar gambut; dijalankan sekali untuk provinsi dan sekali per kabupaten"
+  needs: "proyek dari Bab 7"
+  time: "sekitar 120 menit"
+  level: "lanjut"
+translated-from: a719d4c9e168
+---
+
+# Bab 12: Model yang mengambil keputusan
+
+Bagian II memerlukan tiga bab untuk sampai dari deteksi ke kejadian kebakaran di gambut: memfilter musim, menggabungkan
+kedua satelit, mengklaster dalam ruang dan waktu, mendeskripsikan setiap kejadian, mengambil sampel gambut. Setiap
+langkah adalah sebuah dialog yang diisi secara manual. Musim depan, minggu depan, atau untuk provinsi lain, semuanya
+harus dikerjakan lagi, dan dikerjakan dengan cara yang sama.
+
+Bagian IV bertanya apakah QGIS dapat melakukannya setiap hari dengan sendirinya. Langkah pertama adalah menjadikan
+pekerjaan itu satu alat: sebuah **model**, yang dibangun di Model Designer, yang menjalankan langkah-langkah itu secara
+berurutan dengan pengaturan yang sama seperti sebelumnya. Bab ini melangkah lebih jauh daripada sebuah rantai lurus.
+Model memeriksa apakah ada yang perlu dikerjakan dan mengambil jalur lain jika tidak ada; model memakai model kedua
+sebagai salah satu langkahnya; dan model berjalan sekali per fitur sebuah layer. Pada akhirnya model harus memberi
+angka-angka Bagian II dengan tepat, atau itu bukan pekerjaan yang sama.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- membangun model dengan input, langkah, dan output, lalu menyimpannya sehingga muncul di Processing Toolbox;
+- memilih tipe input yang meneruskan nilai yang benar, terutama untuk jendela waktu;
+- memakai satu model sebagai langkah model lain;
+- membuat model mengambil keputusan dengan Conditional branch, dan membuat cabang itu menunggu apa yang dibacanya;
+- memecah satu output menjadi beberapa dengan Feature filter;
+- menjalankan model sekali per fitur dengan Iterate over this layer, dan menyebutkan apa yang berubah karenanya.
+
+## 1. Model dalam: dari deteksi ke kejadian
+
+**Processing > Model Designer…** membuka model kosong. Di **Model Properties**, **Name** `fire_events` dan **Group**
+`fire_season`. Panel kiri memiliki dua tab: **Inputs**, jenis-jenis input yang dapat diminta sebuah model, dan
+**Toolbox**, algoritme-algoritmenya. Seret sebuah input ke kanvas, atau klik dua kali, untuk menambahkannya.
+
+Input-inputnya, dengan deskripsi yang menjadi namanya:
+
+| Tipe input | Deskripsi | Pengaturan |
+|---|---|---|
+| Vector Features | Detections | tipe geometri point |
+| Number | Distance m | bawaan 750 |
+| Duration | Time window | satuan bawaan hours, bawaan 48 |
+| Number | Minimum cluster size | integer, bawaan 5 |
+
+Lalu langkah-langkahnya, dari tab **Toolbox**; masing-masing membuka dialog tempat setiap nilai ditetapkan tetap atau
+berasal dari sebuah input atau langkah sebelumnya:
+
+1. **ST-DBSCAN clustering**: **Input layer** `Detections`; **Date/time field** `t_utc`; **Minimum cluster size**,
+   **Maximum distance between clustered points**, dan **Maximum time duration between clustered points** dari ketiga
+   input lainnya. Beri nama output-nya `Clustered detections`: nama di kotak output sebuah langkah menjadikannya output
+   model.
+2. **Extract by expression**, `"CLUSTER_ID" IS NOT NULL`: deteksi yang berada dalam sebuah kejadian, tanpa noise
+   (`Detections in an event`).
+3. **Aggregate**, dikelompokkan menurut `"CLUSTER_ID"`, dengan sembilan agregat dari Bab 6, bagian 2
+   (`One row per event`).
+4. **Convex hull** (`Outline of each event`), dengan output bernama `Fire events`.
+
+Beri setiap langkah deskripsi tentang apa yang dikerjakannya, yaitu teks di dalam kurung; kanvas menampilkan
+deskripsi, bukan nama algoritme. Langkah 1 memakai deskripsinya sendiri, `ST-DBSCAN clustering`.
+
+![Model fire_events di Model Designer.](images/12-model-inner.png){fig-alt="Model Designer dengan model fire_events. Model Properties di kiri: Name fire_events, Group fire_season; di atasnya tab Inputs mendaftar tipe-tipe input dari Align raster Layers sampai Datetime. Di kanvas, empat input kuning berjajar: Detections, Distance m, Time window, dan Minimum cluster size, semuanya terhubung ke langkah ST-DBSCAN clustering. Di bawahnya, dalam satu kolom yang dihubungkan garis merah, langkah-langkah Detections in an event, One row per event, dan Outline of each event. Dua output hijau: Clustered detections dari ST-DBSCAN clustering, dan Fire events dari Outline of each event."}
+
+Simpan dengan tombol simpan di toolbar Designer. Secara bawaan model tersimpan di folder models profil Anda, dan
+muncul di Processing Toolbox di bawah **Models > fire_season**. Sebuah model adalah sebuah file, `fire_events.model3`.
+
+**Mengapa input Duration.** Waktu maksimum ST-DBSCAN adalah durasi dalam milidetik, apa pun satuan yang ditampilkan
+dialognya (ledger L29). Input **Duration** juga menyimpan milidetik, dan menampilkannya dalam satuan bawaannya: 48 jam
+di dialog adalah 172.800.000 di baliknya, dan nilai itulah yang sampai ke ST-DBSCAN (ledger L41). Input **Number** akan
+meneruskan angka 48 yang Anda ketik sebagai 48 milidetik. Dijalankan pada 181.386 deteksi musim ini, model dengan input
+Number memberi 7.777 kejadian dan 87.212 deteksi noise; dengan input Duration, 3.003 kejadian seperti di Bab 5 (ledger
+L41). Keduanya berjalan tanpa galat.
+
+`fire_events` sebagaimana dibangun oleh `qgis/model_ch12.py` di repositori punya satu langkah lebih banyak,
+yang ditambahkan di Bab 17: **Geometry by expression** (`A polygon for every event`) di antara `One row per event` dan
+`Outline of each event`, untuk kejadian yang deteksinya terletak pada satu garis. Langkah ini tidak mengubah satu pun
+baris di bagian 5 (ledger L50).
+
+![Dialog fire_events, dengan jendela waktu dalam jam.](images/12-inner-run.png){fig-alt="Dialog model fire_events. Detections hotspots_snpp [EPSG:9489]. Distance m 750.000000. Time window 48.000000 dengan satuan hours. Minimum cluster size 5. Output Fire events dan Clustered detections berupa layer sementara. Di samping Detections ada tombol hijau dengan dua panah melingkar."}
+
+## 2. Model luar: model di dalam model
+
+Model baru, **Name** `fire_season`, **Group** `fire_season`. Input-inputnya:
+
+| Tipe input | Deskripsi | Pengaturan |
+|---|---|---|
+| Vector Features | S-NPP detections | point |
+| Vector Features | NOAA-20 detections | point |
+| Vector Features | Area | polygon |
+| Datetime | Season start | tipe Date, bawaan 2019-07-01 |
+| Datetime | Season end | tipe Date, bawaan 2019-11-30 |
+| Raster Layer | Peat | |
+
+`Area` adalah input Vector Features. Daftar tipe input juga memiliki satu tipe bernama **Area**, yang ditujukan untuk
+luas yang diukur dalam satuan persegi; bukan itu yang dimaksud di sini.
+
+Setiap input sebuah model juga merupakan variabel dalam ekspresi-ekspresinya, yang dinamai menurut deskripsi input itu
+dalam huruf kecil, dengan spasi diganti garis bawah: `@season_start`, `@season_end`. Jadi filter musim adalah ekspresi dari Bab 2, dengan tanggal sebagai input:
+
+```
+"date_wib" >= to_date(@season_start) AND "date_wib" <= to_date(@season_end)
+```
+
+Langkah-langkahnya:
+
+1. **Extract by expression** pada setiap satelit dengan ekspresi itu (`S-NPP in the season`, `NOAA-20 in the season`).
+2. **Merge vector layers** keduanya, CRS tujuan EPSG:9489 (`Both satellites`).
+3. **Extract by location**, predikat **are within**, dibandingkan dengan `Area` (`Detections in the area`).
+4. **Drop field(s)** `fid` (`Drop fid`): layer hasil merge memuat `fid` dari kedua input, yang nilainya berulang (Bab 5).
+5. **Basic statistics for fields** pada `t_utc` (`Count detections`). Output-nya, `COUNT`, adalah jumlah deteksi.
+6. **Conditional branch** (`Any detections`), bagian 3.
+7. **Raise warning** (`Warn: no detections`), bagian 3.
+8. `fire_events` (deskripsinya tetap `fire_events`). Model yang sudah disimpan juga ada di tab **Toolbox**, di bawah **Models**; seret ke kanvas seperti
+   algoritme lain. Input-inputnya: `Detections` dari langkah 4; tiga lainnya ditetapkan pada 750, 48 jam, dan 5.
+9. **Sample raster values** dari `Peat` pada deteksi terklaster yang dikembalikan `fire_events`, prefiks `peat_`
+   (Bab 7) (`Peat at each detection`). Beri nama output-nya `Detections with peat`.
+10. **Statistics by categories** atas `peat_1` menurut `CLUSTER_ID`: kolom `mean` adalah porsi deteksi setiap kejadian
+    yang berada di gambut (Bab 7, bagian 6) (`Peat share per event`).
+11. **Join attributes by field value**: kejadian dari `fire_events` pada `event`, statistiknya pada `CLUSTER_ID`, hanya
+    field `mean`, prefiks `peat_` (`Join the share to the events`).
+12. **Feature filter** (`On peat or not`), bagian 4.
+
+![Model fire_season.](images/12-model-outer.png){fig-alt="Model Designer dengan model fire_season. Enam input kuning berjajar di atas: S-NPP detections, NOAA-20 detections, Area, Season start, Season end, dan Peat. Di bawahnya, satu kolom langkah yang dihubungkan garis merah: S-NPP in the season dan NOAA-20 in the season berdampingan, lalu Both satellites, Detections in the area, Drop fid, fire_events, Peat at each detection, Peat share per event, Join the share to the events, dan On peat or not. Di kanan Drop fid ada Count detections, dan di bawahnya Any detections. Garis abu-abu membentang dari Count detections ke Any detections, dan dari Any detections ke fire_events dan ke Warn: no detections di sebelah kanan. Garis oranye menghubungkan Season start dan Season end ke peringatan, dan garis biru menghubungkan Peat ke Peat at each detection. Output hijau: Fire events, Detections with peat, Events on peat, dan Events off peat."}
+
+`fire_events` kini adalah sebuah langkah di `fire_season`. Model luar merujuk model dalam menurut namanya, sehingga
+pengklasteran berada di satu tempat: satu model yang diubah, dua model yang memakainya.
+
+## 3. Memutuskan: Conditional branch
+
+Musim atau area tanpa deteksi bukanlah galat, tetapi pengklasteran tidak punya apa pun untuk dikerjakan. Model harus
+menyatakannya lalu berhenti.
+
+**Conditional branch** ada di bawah **Modeler tools** di tab **Toolbox**. Dialognya memiliki tabel kondisi, masing-masing
+dengan nama dan ekspresi. Model berlanjut di sepanjang setiap cabang yang ekspresinya bernilai benar.
+
+![Kondisi-kondisi Any detections.](images/12-branch.png){fig-alt="Tabel Conditions dengan kolom Branch Name dan Condition. Baris 1: detections, @Count_detections_COUNT > 0. Baris 2: no detections, @Count_detections_COUNT = 0. Setiap kondisi memiliki tombol ekspresi di kanannya. Di samping tabel ada tombol untuk menambah kondisi dan menghapus kondisi yang dipilih."}
+
+`@Count_detections_COUNT` adalah output `COUNT` dari langkah yang dideskripsikan sebagai `Count detections`: dalam
+sebuah model, output langkah-langkah sebelumnya juga merupakan variabel, yang dinamai menurut deskripsi langkahnya.
+Lalu, di dialog `fire_events` dan **Raise warning**, atur dependensinya pada cabang: di bawah **Dependencies**, centang
+cabang `detections` dari `Any detections` untuk yang pertama dan cabang `no detections` untuk yang kedua. Langkah yang
+bergantung pada sebuah cabang hanya berjalan bila cabang itu bernilai benar. Pesan peringatannya:
+
+```
+'No VIIRS detections between ' || to_string(@season_start) || ' and ' || to_string(@season_end) || ' in this area'
+```
+
+**Cabang harus menunggu.** Cabang membaca `@Count_detections_COUNT`, tetapi tidak mengambil input dari
+`Count detections`, sehingga tidak ada yang memberi tahu model untuk menjalankan hitungan itu lebih dulu. Hasil
+pengukuran: tanpa dependensi, model menjalankan cabang sebelum hitungan, kedua kondisi bernilai salah, tidak ada langkah
+setelah cabang yang berjalan, dan model selesai tanpa output dan **tanpa galat** (ledger L41). Di dialog cabang itu
+sendiri, di bawah **Dependencies**, centang `Count detections`. Garis abu-abu dari `Count detections` ke
+`Any detections` di kanvas adalah dependensi itu.
+
+Lalu uji cabang yang tidak diambil dalam pemakaian normal. Jalankan model dengan musim 1 sampai 2 Januari 2019:
+langkah-langkah sampai cabang berjalan, peringatannya berbunyi "No VIIRS detections between 2019-01-01 and 2019-01-02
+in this area", dan `fire_events` tidak berjalan (ledger L41).
+
+## 4. Memecah: Feature filter
+
+**Feature filter**, juga di bawah **Modeler tools**, mengirim fitur-fitur satu layer ke beberapa output, masing-masing
+dengan ekspresinya sendiri. Sebuah kejadian berada di gambut jika setidaknya separuh deteksinya berada di gambut
+(Bab 7, bagian 6):
+
+![Output-output On peat or not.](images/12-filter.png){fig-alt="Tabel Outputs and filters dengan kolom Output Name, Filter Expression, dan Final Output. Baris 1: on_peat, \"peat_mean\" >= 0.5. Baris 2: off_peat, \"peat_mean\" < 0.5. Di samping tabel ada tombol untuk menambah output dan menghapus output yang dipilih."}
+
+Centang **Final Output** untuk keduanya dan beri nama `Events on peat` dan `Events off peat`.
+
+## 5. Jalankan, lalu periksa
+
+Simpan `fire_season`. Model itu ada di Processing Toolbox di bawah **Models > fire_season**. Dialognya mendaftar
+input-input dalam urutan yang ditetapkan dengan **Reorder Model Inputs…** di Designer:
+
+![Dialog fire_season.](images/12-run.png){fig-alt="Dialog model fire_season. S-NPP detections hotspots_snpp [EPSG:9489], NOAA-20 detections hotspots_noaa20 [EPSG:9489], Area kabupaten [EPSG:9489], Season start 7/1/19, Season end 11/30/19, Peat kalteng_peat_cifor [EPSG:4326]. Setiap input vektor memiliki tombol hijau dengan dua panah melingkar; tombol di samping Area dalam keadaan ditekan. Output: Fire events, Events off peat, Events on peat, dan Detections with peat, masing-masing berupa layer sementara dengan Open output file after running algorithm tercentang."}
+
+Gambar memperlihatkan tombol hijau di samping **Area** dalam keadaan ditekan, seperti yang dipakai di bagian 6;
+biarkan nonaktif untuk saat ini. Dengan `hotspots_snpp`, `hotspots_noaa20`,
+`kabupaten`, dan peta gambut, model berjalan dalam 54,8 detik (ledger L41):
+
+| Besaran | Bagian II | `fire_season` | Ledger |
+|---|---|---|---|
+| Deteksi musim ini di provinsi | 181.386 | 181.386 | L28, L41 |
+| Kejadian kebakaran | 3.003 | 3.003 | L28, L41 |
+| Deteksi dalam kejadian | 160.244 | 160.244 | L28, L41 |
+| Deteksi di gambut | 87.298 | 87.298 | L31, L41 |
+| Kejadian yang setidaknya separuhnya di gambut | 1.098 | 1.098 | L31, L41 |
+| Kejadian di luar gambut | | 1.905 | L41 |
+
+Pekerjaan yang sama, dalam satu dialog, dengan jawaban yang sama.
+
+## 6. Sekali per kabupaten: Iterate over this layer
+
+Tombol hijau di samping sebuah input vektor adalah **Iterate over this layer, creating a separate output for every
+feature in the layer**. Tekan tombol itu di samping **Area** lalu jalankan: model berjalan 14 kali, sekali dengan setiap
+kabupaten sendiri sebagai area, dan menulis 14 file per output, yang dinamai dengan `_0` sampai `_13` (ledger L41).
+Prosesnya memakan waktu 343,6 detik.
+
+Jumlahkan ke-14 file kejadian itu dan hasilnya bukan 3.003 (ledger L41):
+
+| Besaran | Satu proses, provinsi | 14 proses, satu per kabupaten |
+|---|---|---|
+| Kejadian kebakaran | 3.003 | 3.045 |
+| Deteksi dalam kejadian | 160.244 | 160.088 |
+| Kejadian yang setidaknya separuhnya di gambut | 1.098 | 1.115 |
+
+Kejadian yang terbakar melintasi batas kabupaten menjadi dua kejadian ketika setiap kabupaten diklaster sendiri-sendiri,
+dan beberapa potongan kecil dari kejadian semacam itu jatuh di bawah lima deteksi lalu menjadi noise. Tidak satu pun
+dari kedua jawaban itu salah. Keduanya menjawab pertanyaan yang berbeda: "kebakaran mana yang terjadi di provinsi" dan
+"kebakaran mana yang terjadi di setiap kabupaten, bila kabupaten itu dilihat sendiri". Gunakan iterasi bila pertanyaan
+kedua yang diajukan, dan nyatakan hal itu di samping angka-angkanya.
+
+## Checkpoint
+
+Anda siap untuk Bab 13 bila semua hal ini benar:
+
+1. `fire_events` dan `fire_season` ada di Processing Toolbox di bawah **Models > fire_season**.
+2. Time window pada `fire_events` adalah input Duration dan menampilkan 48 jam.
+3. `fire_season` pada provinsi memberi 3.003 kejadian, 1.098 di antaranya di gambut.
+4. Dengan musim 1 sampai 2 Januari 2019, model berakhir dengan peringatan dan tanpa kejadian.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| 7.777 kejadian, bukan 3.003 | jendela waktu diteruskan sebagai angka, lalu dibaca sebagai milidetik | input Duration, atau 172800000 |
+| Model berakhir tanpa output dan tanpa galat | cabang berjalan sebelum hitungan | Dependencies cabang: Count detections |
+| `@Count_detections_COUNT` tidak ditawarkan | langkahnya memiliki deskripsi lain | variabel output sebuah langkah adalah deskripsinya dengan spasi diganti garis bawah, lalu `_` dan nama output-nya; variabel input adalah deskripsinya dalam huruf kecil |
+| `fire_events` tidak ada di tab Toolbox | model dalam tidak disimpan di folder models | simpan di sana, atau tambahkan foldernya ke **Models folder** di opsi Processing |
+| ST-DBSCAN berhenti dengan "UNIQUE constraint failed" pada `fid` saat menulis GeoPackage | deteksi hasil merge memuat nilai `fid` yang berulang | Drop field(s) `fid` sebelum pengklasteran |
+| Kejadian hasil iterasi tidak berjumlah sama dengan kejadian provinsi | kejadian yang melintasi batas kabupaten terpecah | memang demikian: nyatakan pertanyaan mana yang dijawab angka-angka itu |
+
+## Selanjutnya
+
+Model adalah rantai dialog. Sebagian pekerjaan tidak demikian: perulangan atas file, nilai yang dibaca dari web,
+pemeriksaan yang menghentikan proses. Bab 13 membuka konsol Python dan menulis skrip Processing yang memberi hasil yang
+sama dengan model ini.

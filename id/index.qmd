@@ -1,26 +1,140 @@
 ---
-title: "Templat tutorial"
-description: "Titik awal untuk tutorial OSGeo Indonesia: situs web dwibahasa berisi notebook yang sudah dieksekusi."
+title: "QGIS Tingkat Lanjut: Pemantauan Musim Kebakaran Otomatis"
+description: "Musim kebakaran 2019 di Kalimantan Tengah, dari titik panas satelit selama setahun sampai buletin harian yang dibuat QGIS dengan sendirinya: kursus QGIS tingkat lanjut tentang satu pertanyaan nyata."
 toc: false
 ---
 
-# Templat tutorial
+# QGIS Tingkat Lanjut: Pemantauan Musim Kebakaran Otomatis
 
-Ini adalah titik awal untuk tutorial dari OSGeo Indonesia. Bentuknya situs web berisi bab-bab; setiap bab
-berupa notebook Jupyter yang ditampilkan bersama keluarannya atau halaman biasa, dalam bahasa Inggris, dalam
-Bahasa Indonesia, atau keduanya. Ganti halaman ini dengan pengantar tutorial Anda sendiri: apa yang diajarkan,
-untuk siapa, dan apa yang perlu disiapkan pembaca sebelum mulai.
+::: {.lead}
+Musim kebakaran 2019 di Kalimantan Tengah: dari titik panas satelit selama setahun sampai buletin yang dibuat QGIS
+setiap hari dengan sendirinya
+:::
+
+![Kalimantan Tengah pada musim 2019 seperti yang dihitung tutorial ini: 181.386 deteksi VIIRS dari S-NPP dan NOAA-20 antara 1 Juli dan 30 November, masing-masing satu titik merah kecil, sehingga bagian provinsi tempat deteksi berkumpul menjadi merah tua; 48,1% di antaranya jatuh di gambut peta CIFOR, berwarna cokelat. Ke-14 kabupaten dan kota bergaris batas putih, dan provinsi-provinsi tetangga berwarna abu-abu (ledger L51).](../assets/hero/hero.webp){.hero fig-alt="Kalimantan Tengah, utara di atas, provinsi berwarna pasir pucat di tengah banner, di antara daratan abu-abu bagian lain Kalimantan, dengan Pulau Bangka dan Belitung di ujung kiri dan pantai barat Sulawesi di ujung kanan, di atas laut abu-abu pucat. Bagian selatan provinsi, di sepanjang pantai, dipenuhi warna merah, paling pekat di atas petak-petak gambut cokelat di tenggara, tempat seluruh area berwarna merah pekat. Ke arah utara warna merah menipis menjadi bintik-bintik yang tersebar di sepanjang garis-garis yang membentang dari utara ke selatan, dan ujung utaranya hampir bersih."}
+
+Pada 2019, SiPongi Kementerian Kehutanan mencatat 317.749 ha lahan terbakar di Kalimantan Tengah, seperlima dari
+seluruh luas terbakar di Indonesia tahun itu (ledger L22). Satelit FIRMS milik NASA mendeteksi api di provinsi ini
+91.746 kali dari Suomi NPP saja, 69% di antaranya pada bulan September (ledger L24). Tutorial ini mengikuti musim itu
+dengan QGIS, dari deteksi mentah sampai produk harian yang berjalan tanpa ada yang membuka jendelanya.
+
+Setiap bab menjawab satu bagian dari satu pertanyaan: **apa yang dilihat satelit pada musim 2019, di mana dan kapan
+terjadi kebakaran, apa yang terbakar dan ke mana asapnya pergi, dan dapatkah QGIS melaporkannya setiap hari dengan
+sendirinya?** Sepanjang jalan, tutorial ini mengajarkan hal yang jarang ditemui pengguna tingkat menengah: data
+ratusan ribu baris, indeks spasial dan urutan sebuah kueri, zona waktu, citra cloud-optimized, mesh data iklim, model
+dengan kondisi, Python, dan menjalankan proses dari baris perintah sesuai jadwal.
+
+**Untuk siapa.** Pengguna yang sudah menguasai QGIS: yang bisa melakukan join, memfilter, menulis ekspresi, dan
+membangun model sederhana, dan ingin membuat QGIS bekerja dalam skala besar dan dengan sendirinya. Analis di instansi
+kebencanaan, kehutanan, dan lingkungan hidup, serta mahasiswa penginderaan jauh dan geografi. Jika field calculator
+dan Processing masih baru bagi Anda, mulailah dengan
+[QGIS Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/).
+
+## Apa bedanya
+
+- **Satu musim, satu produk.** Titik panas Bab 2 adalah titik yang dikelompokkan menjadi kejadian kebakaran,
+  ditumpangkan pada gambut, dibandingkan dengan bekas terbakar, dan diikuti searah angin, dan rangkaian yang
+  mengerjakannya berjalan setiap hari di Bagian IV.
+- **Skala adalah bagian dari pelajaran.** Satu cara menanyakan titik panas mana yang ada di provinsi memakan waktu
+  sekitar 8 detik, cara lain dengan jawaban yang sama sekitar 3,5 menit (ledger L24). Bab-babnya menunjukkan
+  alasannya, dan mengukurnya.
+- **Setiap bab diakhiri pemeriksaan.** Sebuah angka yang seharusnya Anda dapatkan, dicapai dengan cara kedua, dan
+  artinya jika Anda tidak mendapatkannya.
+- **Setiap angka punya sumber.** Setiap angka dalam teks diukur dengan skrip yang berjalan di QGIS 4.4.0 atau
+  dikutip dari sumber primer, di [halaman sumber](sources.qmd); setiap gambar diambil oleh skrip dalam profil QGIS
+  yang baru.
+- **Tanpa plugin.** Hanya yang dipasang QGIS.
+
+## Cakupan dan batasan tutorial ini
+
+- **Sebuah kursus, bukan laporan kebakaran.** Peta-petanya dibuat dari data terbuka untuk mengajarkan metode. Titik
+  panas adalah piksel tempat sensor melihat panas, bukan kebakaran yang dipetakan (ledger L16), dan angka-angka di
+  sini bukan penilaian resmi atas kebakaran 2019.
+- **Satu versi QGIS.** Langkah dan gambar dibuat dengan QGIS 4.4.0 di Windows 11. Menu di versi lain bisa berbeda.
+
+## Perangkat lunak
+
+| Perangkat lunak | Kegunaannya di sini |
+|---|---|
+| QGIS 4.4 | semua yang Anda lihat dan klik: layer, ekspresi, virtual layer, temporal controller, mesh layer, koneksi STAC, Processing, Model Designer, dan layout cetak |
+| GDAL | membaca dan menulis file GeoPackage, CSV, dan GeoTIFF, membaca netCDF ERA5 sebagai raster, dan membuka citra Sentinel-2 di web tanpa mengunduhnya; dipasang oleh QGIS |
+| Python | ikut terpasang bersama QGIS; Bab 13 menulis musim kebakaran sebagai skrip Processing, dan Bab 14 dan 15 menjalankannya setiap hari |
+| `qgis_process` | ikut terpasang bersama QGIS: menjalankan model dan skrip dari baris perintah, tanpa jendela (Bab 14, 15, dan 17) |
+| Task Scheduler | bawaan Windows: memulai rantai harian pada waktu yang ditetapkan (Bab 14) |
+| Peramban web | membuka peta tile yang dibuat Bab 16, dengan Leaflet |
+
+## Alur kerja
+
+Setiap kotak adalah sebuah hasil. Setiap panah memuat bab-bab yang mengerjakan langkah itu.
+
+```{mermaid}
+%%{init: {"theme": "neutral"}}%%
+flowchart TB
+  A["Data<br/>titik panas VIIRS dan MODIS setahun, batas wilayah, SiPongi"] -->|Bab 1 sampai 3| B["Satu musim, satu proyek<br/>titik panas dalam WIB, di provinsi, diperiksa"]
+  B -->|Bab 4 sampai 7| C["Kejadian kebakaran<br/>dari waktu ke waktu, dikelompokkan, dideskripsikan, di gambut"]
+  C -->|Bab 8 dan 9| D["Bekas terbakar<br/>Sentinel-2 dari cloud, dNBR, dicocokkan dengan deteksi"]
+  C -->|Bab 10 dan 11| E["Angin, hujan, dan asap<br/>ERA5 sebagai mesh, baji searah angin"]
+  C -->|Bab 12 sampai 15| F["Rantai harian<br/>model, skrip, qgis_process, buletin"]
+  F -->|Bab 16 dan 17| G["Dibagikan dan diukur<br/>tile untuk web, rantai dalam skala besar"]
+  D -->|Bab 18| H["Tinjauan musim<br/>deteksi, bekas terbakar, dan SiPongi dibandingkan"]
+  G -->|Bab 18| H
+```
 
 ## Bab
 
 {{< include _chapters.md >}}
 
-Bab yang baru ditulis dalam satu bahasa tetap muncul di daftar bahasa lainnya, berupa halaman singkat yang
-menautkan ke versi yang sudah ada.
+Kedelapan belas bab sudah tersedia, diterjemahkan dari edisi bahasa Inggris. Setiap bab dibuka dengan "Sekilas": apa
+yang dibangun, apa yang dibutuhkan dari bab sebelumnya, dan berapa lama waktunya, dari 60 menit sampai 2,5 jam;
+sekitar 26,5 jam seluruhnya. Setiap bagian menjawab satu pertanyaan: apa yang dilihat satelit, di mana dan kapan
+terjadi kebakaran, apa yang terbakar dan ke mana asapnya pergi, apakah QGIS dapat melakukannya sendiri setiap hari,
+dan siapa lagi yang bisa memakainya serta apa yang tidak bisa dikatakannya.
 
 ## Sebelum mulai
 
-- **Perangkat lunak:** environment dalam [`environment.yml`](https://github.com/osgeoid/tutorial-template/blob/main/environment.yml).
-- **Data:** bab pertama memakai sebuah file kecil di `sample-data/` yang sudah disertakan dalam repositori.
-- **Notebook:** setiap bab ditampilkan bersama keluaran dari eksekusi penulis. Tautan "Lihat sumber" di bagian
-  bawah setiap halaman membukanya di GitHub, tempat Anda dapat mengunduh dan menjalankannya sendiri.
+- **Perangkat lunak:** [QGIS](https://qgis.org/) 4.4, gratis dan open source.
+- **Diuji pada:** Windows 11 dengan QGIS 4.4.0. Bab-bab ini belum dijalankan di macOS atau Linux.
+- **Data:** semuanya ada di `sample-data/` dalam repositori, sekitar 68 MB, sehingga Anda bisa mengikuti tanpa akun.
+  Hanya citra Sentinel-2 di Bab 8 dan 9 yang dibaca dari web, pada saat dipakai.
+- **Urutan:** ikuti bab secara berurutan. Setiap bab dimulai dari proyek `kalteng.qgz` yang disimpan bab
+  sebelumnya, dan bab-bab berikutnya memakai layer dan model yang dibuat sebelumnya.
+- **Waktu:** beberapa langkah membuat QGIS sibuk selama beberapa menit: di Bab 12 model dijalankan sekali untuk
+  masing-masing dari 14 kabupaten, sekitar 6 menit seluruhnya (ledger L41).
+
+## Asal angka
+
+Setiap angka dan fakta dalam bab berasal dari satu baris di [halaman sumber](sources.qmd), yang menjelaskan cara
+mengukurnya dan skrip yang dipakai, atau di mana dan kapan sumbernya dibaca.
+
+## Kredit data
+
+- **Batas wilayah:** Badan Informasi Geospasial (BIG), batas wilayah administrasi, rilis 2026-06-01, disederhanakan.
+  Hanya untuk penggunaan nonkomersial; bukan acuan hukum.
+- **Titik panas:** NASA FIRMS, data api aktif MODIS (MCD14ML) dan VIIRS (VNP14IMG, VJ114IMG).
+- **Luas terbakar:** SiPongi, Kementerian Kehutanan.
+- **Gambut:** CIFOR, Tropical and Subtropical Wetlands Distribution v2.1, CC BY 4.0.
+- **Angin dan hujan:** ERA5, Copernicus Climate Change Service, CC BY 4.0.
+- **Penduduk:** WorldPop, Indonesia 2019, R2025A, CC BY 4.0.
+- **Tutupan lahan:** ESA WorldCover 2020 v100, CC BY 4.0.
+
+Sumber, tanggal, dan ketentuan setiap file ada di [halaman sumber](sources.qmd) dan di
+[LICENSE-CONTENT.md](https://github.com/osgeoid/fire-season-monitoring/blob/main/LICENSE-CONTENT.md).
+
+## English
+
+Tutorial ini ditulis dalam bahasa Inggris lebih dahulu; [edisi bahasa Inggris](../en/index.qmd) adalah sumbernya.
+Jika suatu bab diperbarui di sana, terjemahannya di sini menyusul.
+
+## Repositori
+
+Sumber, isu, dan riwayat: [github.com/osgeoid/fire-season-monitoring](https://github.com/osgeoid/fire-season-monitoring).
+Koreksi dan terjemahan sangat diterima: lihat
+[cara berkontribusi](https://github.com/osgeoid/fire-season-monitoring/blob/main/CONTRIBUTING.id.md).
+Pengelola: Benny Istanto. Bagian dari tutorial [OSGeo Indonesia](https://osgeo.id/).
+
+## Lisensi dan sitasi
+
+Kode berlisensi [Mozilla Public License 2.0](https://github.com/osgeoid/fire-season-monitoring/blob/main/LICENSE),
+teks dan gambar berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data mengikuti ketentuannya
+sendiri, yang tercantum di atas dan di [halaman sumber](sources.qmd). Untuk mengutip tutorial ini, gunakan
+[file sitasi](https://github.com/osgeoid/fire-season-monitoring/blob/main/CITATION.cff) di repositori.

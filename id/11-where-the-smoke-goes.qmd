@@ -1,0 +1,265 @@
+---
+title: "Bab 11: Ke mana asap pergi"
+glance:
+  build: "angin rata-rata selama hari-hari setiap kejadian dari 207 kejadian kebakaran terbesar, sebuah baji searah angin dari setiap kejadian, dan jumlah penduduk di dalam baji-baji itu, yang dihitung melalui dua jalur, untuk provinsi dan setiap kabupaten"
+  needs: "proyek dari Bab 10, dan `fire_events` dari Bab 6"
+  time: "sekitar 90 menit"
+  level: "lanjut"
+translated-from: c41d19049a9c
+---
+
+# Bab 11: Ke mana asap pergi
+
+Bab 10 memperlihatkan angin sepanjang musim. Sebuah kejadian kebakaran memiliki hari-harinya sendiri: kejadian 2139
+terbakar dari 27 Agustus sampai 3 Oktober, dan yang penting baginya adalah angin selama 38 hari itu, bukan angin
+sepanjang musim. Bab ini membaca angin setiap kejadian besar selama hari-harinya sendiri, menggambar sebuah baji ke arah
+perginya asap kejadian itu, dan menghitung penduduk di dalamnya.
+
+Baji itu adalah sebuah pilihan, yang dinyatakan sebelum angka apa pun dihitung: **lebar 45 derajat dan panjang 50 km,
+berpusat pada arah angin rata-rata selama hari-hari kejadian itu**. Baji bukan model asap. Asap naik, menyebar,
+mengendap, dan tercuci oleh hujan, dan model dispersi adalah alat untuk itu. Baji menjawab pertanyaan yang lebih
+sederhana, dengan jujur: lingkungan siapa yang berada searah angin dari kebakaran besar, dan seberapa jauh jawabannya
+bergantung pada ukuran baji? Bagian 8 menjawab separuh yang kedua.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- membuka variabel-variabel sebuah file netCDF sebagai raster, satu band per waktu, dan menemukan band untuk waktu
+  tertentu;
+- mengambil sampel ratusan band pada titik-titik dalam satu langkah, dan merata-ratakan satu jendela band per fitur
+  dengan ekspresi array;
+- merata-ratakan angin sebagai vektor, dan menyatakan seberapa mantap angin itu;
+- membuat buffer baji yang arahnya diambil dari sebuah field;
+- menghitung penduduk di area yang bertumpang tindih tanpa menghitung siapa pun dua kali, melalui dua jalur yang hasilnya harus sama.
+
+## 1. Kebakaran yang penting
+
+Bab 6 membuat `fire_events`, satu poligon per kejadian dengan jumlah deteksi `n` serta tanggal `first_day` dan
+`last_day`. Sebagian besar kejadian berukuran kecil. Pertahankan yang memiliki 100 deteksi atau lebih: **Extract by
+expression**, `"n" >= 100`. Yang tersisa **207** dari 3.003 kejadian, yang memuat 116.500 deteksi, 73% dari 160.244
+deteksi dalam kejadian (ledger L40). Hari pertamanya berkisar dari 5 Juli sampai 15 November, dan lamanya dari 2 sampai
+48 hari, dengan median 12 hari (ledger L40).
+
+**Vector geometry > Centroids** pada hasilnya memberi satu titik per kejadian. Beri nama `event_points`.
+
+## 2. Mengapa bukan mesh
+
+Angin sudah berupa mesh layer, jadi alat yang paling jelas adalah alat yang dipakai Bab 10 untuk hujan: **Export time
+series values from points of a mesh dataset**, pada titik-titik kejadian. Jalankan pada grup angin dan lihat CSV-nya:
+file itu memiliki satu kolom nilai, `10 metre wind`, dan nilainya adalah kecepatan angin (ledger L38). Untuk grup
+vektor, ekspor itu hanya menulis magnitudonya. Arahnya, yang justru dibutuhkan bab ini, hilang. **Mesh Calculator** juga
+tidak membantu: hasilnya berupa grup skalar (ledger L38).
+
+File yang sama dapat dibuka sebagai raster. **Layer > Data Source Manager**, halaman **Raster**, file
+`kalteng_era5_wind_2019.nc`, **Add**. QGIS menanyakan layer mana dari file itu yang akan ditambahkan:
+
+![Select Items to Add, untuk file angin.](images/11-sublayers.png){fig-alt="Dialog Select Items to Add, dengan path kalteng_era5_wind_2019.nc sebagai tautan di bagian atas dan sebuah kotak Search. Sebuah tabel dengan kolom Item dan Description memiliki dua baris, keduanya terpilih: u10, [612x45x45] eastward_wind (32-bit floating-point), dan v10, [612x45x45] northward_wind (32-bit floating-point). Di bawahnya ada tombol Select All dan Deselect All, bagian Options yang tertutup, serta tombol Add Layers dan Cancel."}
+
+Pilih keduanya lalu **Add Layers**. Masing-masing adalah raster dengan 612 band, satu per waktu, dalam EPSG:4326
+(ledger L40). Band 1 bernama `Band 001: time=1047480 (hours since 1900-01-01 00:00:00)`, yaitu 1 Juli 2019 pukul 00.00
+UTC; setiap band berjarak 6 jam dari band sebelumnya. Jadi keempat band hari ke-*d* musim ini, dengan 1 Juli dihitung
+sebagai hari ke-0, adalah band 4*d* + 1 sampai 4*d* + 4. Hanya aritmetika itu yang dibutuhkan bagian-bagian berikutnya.
+
+## 3. Semua 612 waktu di setiap kejadian
+
+**Processing Toolbox > Raster analysis > Sample raster values**: **Input layer** `event_points`, **Raster layer**
+`u10`, **Output column prefix** `u_`. Lalu sekali lagi pada hasilnya, dengan `v10` dan prefiks `v_`.
+
+![Sample raster values, pada raster u10.](images/11-sample-dialog.png){fig-alt="Dialog Sample raster values. Input layer event_points [EPSG:9489], Selected features only tidak dicentang. Raster layer u10 [EPSG:4326]. Output column prefix [optional] u_. Output Sampled berupa layer sementara, dengan Open output file after running algorithm tercentang."}
+
+Algoritme ini mengambil sampel setiap band, sehingga hasilnya memiliki 1.224 field baru: `u_1` sampai `u_612` dan `v_1`
+sampai `v_612`. Kedua proses itu bersama-sama memakan waktu 0,4 detik (ledger L40). Beri nama hasilnya `event_wind`.
+
+Sel raster memuat satu nilai untuk seluruh perseginya, sehingga setiap titik mengambil nilai simpul grid di pusat
+selnya, yaitu simpul terdekat. Mesh justru akan menginterpolasi di antara simpul-simpul (Bab 10, bagian 4). Untuk 207
+kejadian itu, keduanya berbeda arah 1,2° pada median dan paling banyak 14,9° (ledger L40); untuk baji 45°, perbedaan
+itu tidak berarti.
+
+## 4. Angin selama hari-hari setiap kejadian
+
+Kejadian yang terbakar dari hari ke-57 sampai hari ke-94 memerlukan rata-rata band 229 sampai 380. Field-field itu
+bernomor, sehingga jendelanya adalah sebuah deret angka, dan sebuah ekspresi dapat membaca setiap angka itu:
+
+```
+array_mean(array_foreach(
+  generate_series(day("first_day" - to_date('2019-07-01')) * 4 + 1,
+                  day("last_day" - to_date('2019-07-01')) * 4 + 4),
+  attribute(@feature, 'u_' || @element)))
+```
+
+`generate_series` membuat daftar nomor band untuk hari-hari kejadian itu, `attribute(@feature, 'u_' || @element)`
+membaca field masing-masing, dan `array_mean` merata-ratakannya. `day()` dari selisih dua tanggal adalah jumlah hari di
+antara keduanya. Gunakan ekspresi ini di **Processing Toolbox > Vector table > Field calculator**, field `u_mean`, tipe
+`Decimal (double)`:
+
+![Field calculator dengan rata-rata u selama hari-hari setiap kejadian.](images/11-calc-mean.png){fig-alt="Dialog algoritme Field calculator. Input layer event_wind [EPSG:9489]. Field name u_mean, Result field type Decimal (double), Result field length 0, Result field precision 0. Di bawah Formula, sebuah expression builder dengan tab Expression dan Function Editor: ekspresi dengan array_mean, array_foreach, generate_series, dan attribute(@feature, 'u_' || @element) di kiri, daftar fungsi (Aggregates, Arrays, Color, Conditionals, dan lainnya) di tengah. Di kanan, bantuan algoritme."}
+
+Lalu, pada setiap hasil secara bergantian, empat field lagi:
+
+- `v_mean`: ekspresi yang sama dengan `'v_'`;
+- `speed`: sama, dengan ini di dalam `array_foreach`:
+
+  ```
+  sqrt(attribute(@feature, 'u_' || @element) ^ 2 + attribute(@feature, 'v_' || @element) ^ 2)
+  ```
+
+- `toward`: `degrees(azimuth(make_point(0, 0), make_point("u_mean", "v_mean")))`;
+- `steady`: `sqrt("u_mean" ^ 2 + "v_mean" ^ 2) / "speed"`.
+
+Kelima field itu memakan waktu 34,8 detik (ledger L40). Arah dirata-ratakan sebagai vektor: rata-rata `u` dan
+rata-rata `v` memberi angin rata-rata, dan `azimuth` mengubahnya menjadi derajat searah jarum jam dari utara.
+Merata-ratakan sudut secara langsung akan membuat rata-rata 350° dan 10° menjadi 180°. `steady`, yang di sini disebut
+kemantapan, adalah ukuran dari Bab 10, bagian 5: mendekati 1 bila angin mempertahankan arahnya, mendekati 0 bila angin
+berbalik-balik.
+
+**Pemeriksaan.** Rata-rata itu adalah rata-rata sel raster di bawah setiap titik: bila dihitung ulang di luar QGIS dari
+file netCDF, selisihnya 0 (ledger L40).
+
+Yang dialami ke-207 kejadian itu (ledger L40):
+
+- Angin bertiup ke arah barat laut pada 127 kejadian dan ke arah utara pada 73; ke arah timur laut pada 4 dan ke arah
+  barat pada 3; tidak ada yang ke arah lain.
+- Kecepatan rata-rata 2,33 m/s pada median, dari 1,15 sampai 7,96.
+- Kemantapan 0,91 pada median. Hanya 8 kejadian yang kemantapannya di bawah 0,5, angin yang terlalu berubah-ubah untuk
+  diwakili satu baji secara bermakna.
+- Kejadian 2139, Pulang Pisau, 27 Agustus sampai 3 Oktober: `u_mean` -2,09, `v_mean` 2,74, ke arah 323°, 3,57 m/s,
+  kemantapan 0,96.
+
+## 5. Baji searah angin
+
+**Processing Toolbox > Vector geometry > Create wedge buffers** pada `event_wind`:
+
+- **Azimuth (degrees from North)**: klik tombol data-defined di sebelah kanannya dan pilih field `toward`;
+- **Wedge width (in degrees)** 45;
+- **Outer radius** 50000 (layer ini dalam EPSG:9489, dalam meter); **Inner radius** 0.
+
+![Create wedge buffers, dengan azimuth dari field toward.](images/11-wedge-dialog.png){fig-alt="Dialog Create wedge buffers. Input layer event_wind [EPSG:9489]. Azimuth (degrees from North): kotaknya berwarna abu-abu pada 0.000000 dan tombol data-defined di sebelah kanannya disorot kuning. Wedge width (in degrees) 45.000000. Outer radius 50000.000000. Inner radius [optional] 0.000000. Output Buffers berupa layer sementara. Di kanan, bantuan: azimuth adalah sudut bagian tengah baji, lebarnya dibagi rata di kedua sisinya, dan output aslinya berupa geometri CurvePolygon, yang dapat disegmentasi menjadi poligon bergantung pada format output."}
+
+Ke-207 baji itu selesai dalam waktu kurang dari seperseratus detik. Setiap baji meliputi 981,7 km², yaitu
+π × 50² × 45/360: luas potongan 45° dari lingkaran berjari-jari 50 km (ledger L40). Periksa satu: baji kejadian 12
+berpusat pada 312,7°, nilai `toward`-nya (ledger L40).
+
+![Baji-baji di atas peta penduduk.](images/11-wedges-map.png){fig-alt="Peta provinsi dengan garis luar kabupaten, raster penduduk berwarna abu-abu (bercak abu-abu kecil untuk kota), dan titik kejadian berwarna merah, masing-masing dengan baji oranye yang tembus pandang. Hampir semua baji mengarah ke utara atau barat laut. Baji-baji itu berdesakan di sepanjang selatan provinsi, dari Kotawaringin Barat di barat sampai Kapuas di timur, dan di sekitar Palangkaraya, tempat banyak baji bertumpang tindih menjadi massa oranye gelap. Beberapa terletak di tengah dan timur laut. Bagian utara provinsi tidak memilikinya sama sekali."}
+
+![Sekitar Palangkaraya.](images/11-wedges-zoom.png){fig-alt="Peta yang lebih dekat dari Palangkaraya dan lahan di selatannya. Kota itu berupa bercak abu-abu di dekat tengah. Puluhan titik kejadian terletak di selatan dan timurnya, dan baji-bajinya, yang mengarah ke utara dan barat laut, bertumpang tindih berkali-kali di atas kota, sehingga areanya berwarna oranye pekat. Baji juga bertumpang tindih dengan rapat di tenggara tampilan."}
+
+Baji-baji itu bertumpang tindih. Di sekitar Palangkaraya, selusin baji atau lebih menutupi jalan-jalan yang sama.
+
+## 6. Penduduk di dalam baji
+
+`data/kalteng_population_2019.tif` memuat jumlah penduduk per sel 100 m pada 2019 (ledger L14). **Processing Toolbox >
+Raster analysis > Zonal statistics** pada baji-baji itu, **Statistics to calculate** `Sum`, memberi jumlah penduduk di
+setiap baji (ledger L40):
+
+| Kejadian | Kabupaten | Ke arah | Penduduk dalam baji |
+|---|---|---|---|
+| 2324 | Pulang Pisau | 343° | 282.083 |
+| 241 | Kotawaringin Timur | 329° | 201.037 |
+| 250 | Kotawaringin Timur | 323° | 176.116 |
+| 411 | Kotawaringin Timur | 323° | 174.332 |
+| 2695 | Kota Palangkaraya | 352° | 165.667 |
+
+Jangan menjumlahkan kolom itu. Dijumlahkan atas 207 baji, hasilnya 3.826.866 orang, lebih banyak daripada penduduk
+provinsi, 2.674.121 (ledger L40). Orang yang berada di bawah sepuluh baji dihitung sepuluh kali. Pertanyaan "berapa
+banyak orang yang berada searah angin dari kebakaran besar" menghitung setiap orang sekali: leburkan baji-baji itu
+menjadi satu fitur dengan **Vector geometry > Dissolve**, lalu jalankan **Zonal statistics** padanya. Gambar memperlihatkan baji yang sudah dilebur
+sebagaimana disimpan di bagian 7, dalam EPSG:4326:
+
+![Zonal statistics pada baji yang sudah dilebur.](images/11-zonal-dialog.png){fig-alt="Dialog Zonal statistics. Input layer wedges_dissolved [EPSG:4326]. Raster layer kalteng_population_2019 [EPSG:4326]. Raster band Band 1: idn_pop_2019_CN_100m_R2025A_v1 (Gray). Output column prefix pop_. Statistics to calculate Sum. Output Zonal Statistics berupa layer sementara."}
+
+**1.267.490 orang** tinggal di area baji yang sudah dilebur, yang luasnya 59.622 km² (ledger L40). Jumlah atas
+baji-baji tunggal adalah 3,02 kali angka itu. Baji yang sudah dilebur berada dalam EPSG:9489 dan penduduk dalam
+EPSG:4326; Zonal statistics menyesuaikan keduanya sendiri, dan bagian 7 mendapat hitungan yang sama.
+
+## 7. Pemeriksaan: hitungan yang sama pada raster
+
+Jalur kedua mengubah baji-baji itu menjadi raster pada grid raster penduduk itu sendiri, lalu mengalikannya. Pertama,
+**Vector general > Reproject layer** baji yang sudah dilebur ke EPSG:4326, CRS raster penduduk, dan simpan hasilnya
+sebagai GeoPackage, `wedges_dissolved.gpkg`.
+
+**Processing Toolbox > GDAL > Vector conversion > Rasterize (vector to raster)** pada baji yang sudah dilebur: **A fixed
+value to burn** 1, **Output raster size units** Pixels, **Width/Horizontal resolution** 9001 dan **Height/Vertical
+resolution** 8400, **Output extent** dari layer penduduk, **Pre-initialize the output image with value** 0.
+Ukuran dan extent-nya sama dengan raster penduduk (ledger L14), sehingga sel-selnya sejajar.
+
+Jalankan, dan mask-nya nol semua: 0 sel terisi (ledger L40). Tidak ada peringatan. Busur-busur baji adalah kurva
+sejati: bantuan Create wedge buffers menyebutkan bahwa output aslinya berupa geometri CurvePolygon, dan bahwa geometri
+itu dapat diubah menjadi poligon "depending on the output format" (bergantung pada format output). Di dalam GeoPackage
+geometri itu tetap melengkung, dan rasterize GDAL tidak mengisi satu sel pun darinya (ledger L40).
+
+**Vector geometry > Segmentize by maximum angle**, **Maximum angle between vertices (degrees)** 1, mengubah setiap busur
+menjadi segmen-segmen lurus; baji yang sudah dilebur menjadi MultiPolygon biasa dengan 1.612 vertex (ledger L40).
+Simpan lagi ke GeoPackage dan rasterize hasil itu: 6.973.560 sel bernilai 1.
+
+Lalu **Raster > Raster Calculator…**, penduduk × mask, dan **Raster analysis > Raster layer statistics** pada hasilnya:
+**Sum** 1.267.490 (ledger L40). Sama dengan Zonal statistics, sampai orang terakhir.
+
+| Besaran | Zonal statistics | Rasterize lalu kalikan | Ledger |
+|---|---|---|---|
+| Penduduk di baji yang sudah dilebur | 1.267.490 | 1.267.490 | L40 |
+| Rasterize tanpa Segmentize | | 0 sel | L40 |
+
+## 8. Siapa, dan seberapa yakin
+
+**Zonal statistics** raster hasil perkalian pada `kabupaten` memecah hitungan itu (ledger L40). 1.261.587 dari
+1.267.490 orang tinggal di provinsi, 47,2% dari penduduknya; sisanya, sekitar 5.900, tinggal di seberang batas provinsi. Setiap
+hitungan dibulatkan sendiri-sendiri, sehingga baris-baris di bawah berjumlah 1.261.586.
+
+| Kabupaten | Penduduk dalam baji | Jumlah penduduk | Porsi |
+|---|---|---|---|
+| Kotawaringin Timur | 363.955 | 429.255 | 84,8% |
+| Kota Palangkaraya | 293.583 | 293.832 | 99,9% |
+| Kotawaringin Barat | 97.139 | 271.220 | 35,8% |
+| Katingan | 92.425 | 162.801 | 56,8% |
+| Kapuas | 90.670 | 411.052 | 22,1% |
+| Pulang Pisau | 74.996 | 135.603 | 55,3% |
+| Seruyan | 69.671 | 163.034 | 42,7% |
+| Barito Selatan | 67.172 | 131.490 | 51,1% |
+| Gunung Mas | 55.472 | 135.219 | 41,0% |
+| Sukamara | 24.121 | 62.382 | 38,7% |
+| Lamandau | 22.979 | 97.792 | 23,5% |
+| Barito Timur | 9.280 | 114.151 | 8,1% |
+| Barito Utara | 119 | 154.323 | 0,1% |
+| Murung Raya | 4 | 111.967 | 0,0% |
+
+Hampir seluruh Kota Palangkaraya berada searah angin dari kebakaran besar, demikian pula sebagian besar Kotawaringin
+Timur.
+
+Seberapa banyak dari angka itu yang ditentukan oleh baji? Hitungan yang sama dengan baji lain (ledger L40):
+
+| Baji | Luas, km² | Penduduk, masing-masing sekali | Jumlah atas baji tunggal |
+|---|---|---|---|
+| 45°, 25 km | 27.845 | 854.235 | 1.499.871 |
+| 30°, 50 km | 50.786 | 951.620 | 2.252.870 |
+| **45°, 50 km** | **59.622** | **1.267.490** | **3.826.866** |
+| 90°, 50 km | 76.473 | 1.670.802 | 8.385.443 |
+| 45°, 100 km | 109.031 | 2.111.651 | 18.881.098 |
+
+Hitungan itu bergeser mengikuti baji: dari 0,85 sampai 2,1 juta. Jumlah atas baji tunggal bergeser jauh lebih besar,
+dari 1,5 sampai 18,9 juta, karena baji yang lebih panjang dan lebih lebar lebih banyak bertumpang tindih. Laporkan angka
+itu bersama baji yang menghasilkannya, dan jangan pernah sebagai "penduduk yang terpapar asap": tidak ada yang mengukur
+asap di sini.
+
+## Checkpoint
+
+Anda siap untuk Bab 12 bila semua hal ini benar:
+
+1. `event_points` memiliki 207 titik, dan `event_wind` memiliki 1.224 field tambahan.
+2. Angin kejadian 2139 bertiup ke arah 323° dengan rata-rata 3,57 m/s.
+3. Setiap baji seluas 981,7 km².
+4. Zonal statistics pada baji yang sudah dilebur dan mask hasil rasterize sama-sama memberi 1.267.490.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| CSV dari Export time series memuat kecepatan tetapi tidak memuat arah | ekspor itu menulis magnitudo grup vektor | ambil sampel netCDF sebagai raster, bagian 3 |
+| Semua baji mengarah ke utara | Azimuth dibiarkan 0, bukan diambil dari field | tombol data-defined, field `toward` |
+| Penduduk dalam baji lebih banyak daripada penduduk provinsi | baji dijumlahkan satu per satu | Dissolve dulu |
+| Mask hasil rasterize nol semua | geometri baji melengkung | Segmentize by maximum angle sebelum Rasterize |
+| Kedua jalur memberi hasil berbeda | mask tidak berada pada grid penduduk | width 9001, height 8400, extent layer penduduk |
+
+## Selanjutnya
+
+Bab 5 sampai 7 membangun kejadian kebakaran dan gambutnya satu dialog demi satu dialog. Bagian IV menanyakan apakah
+QGIS dapat mengerjakannya sendiri setiap hari. Bab 12 membangun ulang pekerjaan Bab 5 sampai 7 sebagai satu model yang
+memutuskan sendiri apa yang dijalankan.

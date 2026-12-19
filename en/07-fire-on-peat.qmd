@@ -1,0 +1,261 @@
+---
+title: "Chapter 7: Fire on peat"
+glance:
+  build: "the peat map cut to the province on its own grid, the peat area of each kabupaten, a layer `viirs_peat` that marks every VIIRS detection of the season as on peat or not, and the same count by a second route through polygons"
+  needs: "the project of Chapter 6"
+  time: "about 75 minutes"
+  level: "advanced"
+---
+
+# Chapter 7: Fire on peat
+
+Not every fire is the same fire. On mineral soil a fire burns what is above ground and moves on. On peat it can
+burn down into the ground, smoulder for weeks and give off thick smoke. So the first question about the 2019
+season, after where and when, is: how much of it was on peat?
+
+That sounds like one overlay. It is, but at this scale an overlay has traps. The peat map is a raster of almost 100
+million cells; turned into polygons, it has pieces with more than 60,000 vertices. This chapter answers the
+question twice, once on the raster and once on polygons, and the two answers must match. They do, to the last
+detection, but only after two traps are found and avoided.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- prepare a categorical raster for overlay without moving its cells;
+- measure an area per zone from a raster, in a CRS where every cell has the same size;
+- tag points with the raster value under them, and tally the tags by zone, by event and by class;
+- turn a raster into polygons and make a slow point-in-polygon join fast with Subdivide;
+- check geometries after an algorithm that can break them.
+
+## 1. The peat map as it comes
+
+Add `data/kalteng_peat_cifor.tif` (the CIFOR peat extent, version 2.1; ledger L7). **Layer Properties >
+Information**: 9,875 by 9,876 cells, EPSG:4326, a cell of 0.0011140 degrees, about 124 m, data type Byte (ledger
+L31). Each cell holds 1 for peat and 0 for not.
+
+A cell in degrees is not a fixed area, and the value is a category, not a quantity. Both facts decide what follows:
+areas must be measured in a CRS with equal cells, and the cells must never be averaged or interpolated. A cell of
+peat next to a cell of not-peat is not "half peat".
+
+Style it so that only peat shows. **Symbology**, **Render type** **Paletted/Unique values**, **Classify**, then
+delete the row of value 0 and give value 1 a brown colour and the label `peat`. A value with no row is not drawn.
+
+![The Symbology page of the peat layer.](images/07-peat-symbology.png){fig-alt="The Symbology page of the peat layer's properties. Render type Paletted/Unique values, Band 1 (Gray), Color ramp Random colors. The table of classes has one row: value 1, a brown colour, label peat. Below it the Classify button, buttons to add and delete a row, and Delete All. Further down, Layer Rendering with blending mode Normal, brightness 0, contrast 0, gamma 1.00 and saturation 0."}
+
+## 2. Cut it without moving it
+
+The file covers a box from 108 to 119 E (ledger L7), far more than the province. The obvious tool to cut it is
+**Raster > Extraction Tools > Clip Raster by Mask Layer…** with the kabupaten as the mask. Do not use it here.
+
+Measured: Clip raster by mask layer, with **Keep resolution of input raster** on, wrote a raster whose grid is
+shifted from the source grid by 0.83 of a cell east-west and 0.57 of a cell north-south (ledger L31). The cells were
+resampled onto a new grid that starts at the corner of the mask. With **Match the extent of the clipped raster to the extent of the mask
+layer** off, the shift is smaller but still there. Sampling the shifted raster at the 181,386 detections of the season puts 10,225 of
+them on the other side of the peat edge from the source raster: 5,160 more on peat and 5,065 fewer (ledger L31).
+
+**Raster > Extraction Tools > Clip Raster by Extent…** cuts on whole cells. Input `kalteng_peat_cifor`, **Clipping
+extent** taken from the `kabupaten` layer (the arrow at the right of the box offers the extent of a layer), output
+`data/peat_kalteng.tif`.
+
+![The Clip raster by extent dialog.](images/07-clip-dialog.png){fig-alt="The dialog of Clip raster by extent. Input layer kalteng_peat_cifor [EPSG:4326]. Clipping extent 110.732476629,115.857528051,-3.543177381,0.792868203 [EPSG:4326]. Override the projection for the output file is not ticked; Assign a specified NoData value to output bands is Not set. The output Clipped (extent) is a file peat_kalteng.tif. The GDAL/OGR console call reads gdal_translate -projwin with the four corner values, -of GTiff, the source file and the output file."}
+
+The result has 4,601 by 3,894 cells, starting exactly 2,453 columns and 2,879 rows into the source, and sampling it
+gives the same value as the source at every one of the 181,386 detections (ledger L31). It is a box, so it keeps the
+peat of the neighbouring provinces at its edges. That does no harm: every count below is made by kabupaten or at
+detections inside the province.
+
+![The peat map of the province box.](images/07-peat-map.png){fig-alt="Map of the peat raster cut to the province box, in brown, with the kabupaten outlines on top. Peat is dense along the south of the province, from the coast inland, thickest in the kabupaten of the south-centre and south-east, and thinner in scattered patches in the west. The north of the province has almost none. Some peat of the neighbouring provinces shows at the edges of the box. In the Layers panel, peat_kalteng shows one class, peat, and the source kalteng_peat_cifor is switched off."}
+
+## 3. Peat area per kabupaten
+
+To measure area, give every cell the same size. **Raster > Projection Tools > Warp (Reproject)…** on `peat_kalteng`:
+**Target CRS** EPSG:9489, **Resampling method to use** **Nearest Neighbour**, **Output file resolution in target
+georeferenced units** 125, output `data/peat_kalteng_9489.tif`. Nearest neighbour copies the value of the nearest
+source cell, so a cell stays 0 or 1. Any other method would invent values between them.
+
+Then **Processing Toolbox > Raster analysis > Zonal histogram**: **Raster layer** `peat_kalteng_9489`, **Vector layer
+containing zones** `kabupaten`, output `kabupaten_peat` in `kalteng.gpkg`. It adds one field per value found:
+`HISTO_0` and `HISTO_1`, the number of cells of each value in each kabupaten. Two fields with the Field Calculator:
+
+```
+"HISTO_1" * 125 * 125 / 1000000
+```
+
+as `peat_km2`, and the share of the kabupaten, `peat_share`:
+
+```
+round("HISTO_1" / ("HISTO_0" + "HISTO_1") * 100, 1)
+```
+
+![Peat per kabupaten from Zonal histogram.](images/07-zonal.png){fig-alt="The attribute table of kabupaten_peat sorted by peat_km2, largest first, with the columns kabupaten, HISTO_0, HISTO_1, peat_km2 and peat_share. Pulang Pisau: 293947 cells of 0, 324873 cells of 1, 5076 km² of peat, 52.5%. Then Katingan 4669 km² (22.9%), Kapuas 4136 (24.2%), Kotawaringin Timur 2536 (16.3%), Seruyan 2461 (16.2%), Kotawaringin Barat 2141 (22.6%), Barito Selatan 1884 (29.9%), Kota Palangkaraya 1097 (38.4%), Murung Raya 806 (3.4%), Sukamara 601 (19) and Barito Timur 419 (13)."}
+
+| Kabupaten | Peat, km² | Share of the kabupaten |
+|---|---|---|
+| Pulang Pisau | 5,076 | 52.5% |
+| Katingan | 4,669 | 22.9% |
+| Kapuas | 4,136 | 24.2% |
+| Kotawaringin Timur | 2,536 | 16.3% |
+| Seruyan | 2,461 | 16.2% |
+| Kotawaringin Barat | 2,141 | 22.6% |
+| Barito Selatan | 1,884 | 29.9% |
+| Kota Palangkaraya | 1,097 | 38.4% |
+| Murung Raya | 806 | 3.4% |
+| Sukamara | 601 | 19.0% |
+| Barito Timur | 419 | 13.0% |
+| Gunung Mas | 205 | 2.2% |
+| Barito Utara | 203 | 2.0% |
+| Lamandau | 166 | 2.2% |
+| **Province** | **26,402** | **17.2%** |
+
+Peat covers 17.2% of the province, and more than half of Pulang Pisau (ledger L31). The polygons of section 5 give
+26,398 km² for the province measured on the plane of EPSG:9489, and no kabupaten differs by more than 3 km² between
+the two routes (ledger L31).
+
+## 4. Detections on peat, on the raster
+
+**Processing Toolbox > Raster analysis > Sample raster values**: **Input layer** `viirs_events`, **Raster layer**
+`peat_kalteng` (or the source `kalteng_peat_cifor`, on the same grid: they give the same value at every detection),
+**Output column prefix** `peat_`, output `viirs_peat` in `kalteng.gpkg`. Every detection gets a field
+`peat_1`, the value of the cell under it: 1 or 0. The points are in EPSG:9489 and the raster in EPSG:4326; the
+algorithm looks up each point in the raster's own CRS, so nothing needs reprojecting. It took 9.3 s (ledger L31).
+
+![The Sample raster values dialog.](images/07-sample-dialog.png){fig-alt="The dialog of Sample raster values. Input layer viirs_events [EPSG:9489]. Raster layer kalteng_peat_cifor [EPSG:4326]. Output column prefix peat_. The output Sampled is a temporary layer. On the right, the help says that the algorithm creates a new vector layer with the attributes of the input layer and the raster values at each point location, and that all bands are sampled when the raster has more than one."}
+
+`sum("peat_1")` in the Field Calculator preview: **87,298** of 181,386 detections, **48.1%**, fell on peat, on less
+than a fifth of the province (ledger L31).
+
+![Detections on peat and off it, Palangkaraya to the coast.](images/07-onpeat-map.png){fig-alt="Map from Palangkaraya to the coast. Peat in brown covers most of the area. VIIRS detections are dots: red where they fall on peat, blue where they do not. Large red clusters lie on the peat in the south-centre and along the coast; blue clusters lie in the gaps between peat patches and along rivers. The legend of viirs_peat reads on peat (1) and not on peat (0)."}
+
+By kabupaten, **Processing Toolbox > Vector analysis > Statistics by categories**: **Input layer** `viirs_peat`,
+**Field to calculate statistics on** `peat_1`, **Field(s) with categories** `kabupaten`. Because `peat_1` is 0 or 1,
+`count` is the number of detections, `sum` the number on peat and `mean` the share:
+
+| Kabupaten | Detections | On peat | Share |
+|---|---|---|---|
+| Pulang Pisau | 44,081 | 29,924 | 67.9% |
+| Kapuas | 29,221 | 10,805 | 37.0% |
+| Kotawaringin Timur | 27,028 | 12,124 | 44.9% |
+| Seruyan | 18,184 | 7,522 | 41.4% |
+| Kota Palangkaraya | 18,112 | 9,914 | 54.7% |
+| Katingan | 12,927 | 3,459 | 26.8% |
+| Kotawaringin Barat | 10,939 | 7,134 | 65.2% |
+| Sukamara | 8,049 | 3,970 | 49.3% |
+| Barito Selatan | 5,084 | 1,879 | 37.0% |
+| Gunung Mas | 2,626 | 33 | 1.3% |
+| Murung Raya | 1,896 | 70 | 3.7% |
+| Barito Timur | 1,375 | 422 | 30.7% |
+| Barito Utara | 990 | 16 | 1.6% |
+| Lamandau | 874 | 26 | 3.0% |
+
+Pulang Pisau has a fifth of the province's peat and a quarter of its detections, two thirds of them on peat. Katingan
+has almost as much peat but 12,927 detections, fewer than a third as many, and only 26.8% of those on peat.
+
+## 5. The same count through polygons
+
+A second route that must give the same answer is the check. Turn the peat into polygons and count the detections
+inside them.
+
+**Raster > Conversion Tools > Polygonize (Raster to Vector)…** on `peat_kalteng`, **Name of the field to create** `DN`:
+75,865 polygons in 3.1 s, 52,121 of them with `DN` 1 (ledger L31). Keep those (**Extract by attribute**, `DN` = 1) and
+reproject them to EPSG:9489. Every one is valid.
+
+Now **Processing Toolbox > Vector general > Join attributes by location** with **Join to features in**
+`viirs_events`, **Features they (geometric predicate)** intersect, **By comparing to** the peat polygons, **Join
+type** "Take attributes of the first matching feature only", **Discard records which could not be joined** on. It
+runs for 983.6 s, more than 16 minutes, and finds 87,298 (ledger L31). One of the polygons has 62,624 vertices; the
+test of a point against a polygon walks its edges, and a spatial index only helps to find which polygon's box a
+point is in, not to avoid that walk. The big polygons have big boxes, so thousands of points fall in them and every
+one walks tens of thousands of edges.
+
+**Subdivide** cuts big polygons into pieces of at most a given number of vertices, along straight lines. **Processing
+Toolbox > Vector geometry > Subdivide**, **Maximum nodes in parts** 256, then **Multipart to singleparts** so that
+each piece is its own feature: 54,624 pieces, none with more than 255 vertices, in 1.1 s (ledger L31).
+
+Run the join with the pieces and it stops:
+
+```
+Feature (…) from “…” has invalid geometry. Please fix the geometry or change the “Invalid features
+filtering” option for this input or globally in Processing settings.
+```
+
+The polygons were valid before. **Processing Toolbox > Vector geometry > Check validity** on the pieces finds 578
+invalid by the **GEOS** method and 419 by the **QGIS** method (ledger L31): cutting along straight lines left some
+rings touching themselves. **Fix geometries** repairs them. Then the join takes 22.2 s, about 44 times faster, and finds **87,298**
+detections on peat (ledger L31).
+
+That is the number of section 4, and not by coincidence of totals: detection by detection, the raster route and the
+polygon route put the same 87,298 points on peat, none in one and not the other (ledger L31). The expression
+`overlay_intersects('peat_sub')` in **Select by Expression**, on a layer of the fixed pieces named `peat_sub`, gives
+the same 87,298.
+
+Had section 2 used the clip by mask, the raster route would count 87,393, with 10,225 detections on the other side
+of the peat edge from where the source map puts them. Two routes that agree check the overlay, not the input.
+
+## 6. Fire events on peat
+
+An event of Chapter 6 is on peat if most of its detections are. **Statistics by categories** again, on `viirs_peat`,
+values `peat_1`, categories `CLUSTER_ID`: one row per event (and one for the noise, `CLUSTER_ID` NULL), with `mean`
+the share of the event's detections on peat (ledger L31).
+
+- **1,098** of the 3,003 events (36.6%) have at least half their detections on peat. They hold 81,260 of the 160,244
+  detections in events, half.
+- Of the 26 events with 1,000 detections or more, 17 are on peat; of the 207 with 100 or more, 97.
+- 294 events are wholly on peat and 970 wholly off it; 1,739 are mixed.
+- Event 2139, the largest, has 6,939 of its 7,439 detections on peat (93.3%).
+- Of the 21,142 noise detections, the isolated ones, 26.1% are on peat.
+
+Peat events are the large, long ones. The isolated detections are mostly off peat.
+
+## 7. What was burning: land cover
+
+**Sample raster values** once more, on `viirs_peat`, with `data/kalteng_landcover_2020.tif` (ESA WorldCover 2020;
+ledger L14) and prefix `lc_`. Then **Statistics by categories**, values `peat_1`, categories `lc_1` (ledger L31):
+
+| Class | Detections | Share | On peat | Off peat |
+|---|---|---|---|---|
+| 30 grassland | 79,777 | 44.0% | 42,311 | 37,466 |
+| 10 tree cover | 62,845 | 34.6% | 23,011 | 39,834 |
+| 20 shrubland | 19,885 | 11.0% | 10,819 | 9,066 |
+| 60 bare or sparse | 10,139 | 5.6% | 5,663 | 4,476 |
+| 40 cropland | 4,800 | 2.6% | 3,298 | 1,502 |
+| 90 herbaceous wetland | 3,633 | 2.0% | 1,994 | 1,639 |
+| 95 mangroves | 138 | 0.1% | 102 | 36 |
+| 80 permanent water | 122 | 0.1% | 68 | 54 |
+| 50 built-up | 47 | 0.0% | 32 | 15 |
+
+Read it with its date in mind. WorldCover 2020 was mapped from images of 2020, a year after these fires. Ground
+that burned in 2019 may have been mapped in 2020 as grassland or bare, because the fire made it so. The table says
+what the ground looked like after the season, not what burned. Chapter 9 looks at the ground before and after with
+Sentinel-2.
+
+## 8. Check: two routes, one answer
+
+| Quantity | Raster route | Polygon route | Ledger |
+|---|---|---|---|
+| Peat in the province, km² | 26,402 | 26,398 | L31 |
+| Detections on peat | 87,298 | 87,298 | L31 |
+| Detections on peat by one route only | 0 | 0 | L31 |
+
+## Checkpoint
+
+You are ready for Chapter 8 when all of these are true:
+
+1. `peat_kalteng.tif` starts on the grid of the source: Clip raster by extent, not by mask.
+2. `kabupaten_peat` gives 5,076 km² of peat in Pulang Pisau and 26,402 km² in all.
+3. `viirs_peat` has a field `peat_1`, and `sum("peat_1")` is 87,298.
+4. The join with the subdivided and fixed peat polygons also gives 87,298.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Your on-peat count is about 87,393, not 87,298 | the peat raster was cut with Clip raster by mask layer, which moved the grid | Clip raster by extent, or sample the source raster |
+| The peat raster shows values like 0.4 or 0.7 | resampled with bilinear or cubic | Nearest Neighbour |
+| Unique values report gives areas like 2.77 | the raster is in degrees, so the area column is in square degrees | warp to EPSG:9489 first |
+| Join by location on peat polygons never finishes | polygons with tens of thousands of vertices | Subdivide, then Multipart to singleparts |
+| Join stops with "has invalid geometry" | Subdivide made invalid pieces | Fix geometries before the join |
+| Statistics by categories has one row more than there are events | the noise, `CLUSTER_ID` NULL, is a category too | leave out the NULL row |
+
+## What comes next
+
+The detections say where fire was seen, and the peat map says what kind of ground it was seen on. Neither says
+what was left after. Chapter 8 goes looking for Sentinel-2 images of the ground before and after the season.

@@ -1,0 +1,55 @@
+connections: ['Earth Search']
+stac classes: QStackedWidget, QgsStacSearchParametersDialog, QgsStacSourceSelect
+--- stac page, before connect
+group: Connections
+combo cmbConnections: ['Earth Search']
+button: C&onnect
+button: &New
+button: Edit
+button: Remove
+button: Load
+button: Save
+button: Filters…
+button: Show footprints [checked]
+button: Close
+button: Help
+button: &Add
+connection combo: ['Earth Search']
+condensed extent after typing: 113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326]
+collections in the filter: ['Copernicus DEM GLO-30', 'Copernicus DEM GLO-90', 'Landsat Collection 2 Level-2', 'NAIP: National Agriculture Imagery Program', 'Sentinel-1 Level-1C Ground Range Detected (GRD)', 'Sentinel-2 Collection 1 Level-2A', 'Sentinel-2 Level-1C', 'Sentinel-2 Level-2A', 'Sentinel-2 Pre-Collection 1 Level-2A ']
+--- filters dialog, filled
+group: Spatial Extent [checkable, checked=True]
+edit mCondensedLineEdit: '113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326]' placeholder ''
+button: …
+group: Temporal Extent [checkable, checked=True]
+label: Start date
+datetime mFromDateTimeEdit: 2019-07-01 00:00 fmt yyyy-MM-dd HH:mm:ss
+button: clear
+label: End date
+datetime mToDateTimeEdit: 2019-11-30 23:59 fmt yyyy-MM-dd HH:mm:ss
+button: clear
+button: ...
+group: Only search within specific collections [checkable, checked=True]
+edit mCollectionsFilterLineEdit: '' placeholder ''
+button: Select all
+button: Deselect all
+button: OK
+button: Cancel
+--- stac page, after filters
+group: Connections
+combo cmbConnections: ['Earth Search']
+button: C&onnect
+button: &New
+button: Edit
+button: Remove
+button: Load
+button: Save
+button: Filters…
+label: 9/9 Collections, Spatial Extent, Temporal Range
+label: Showing: 10/201 total
+button: Show footprints [checked]
+button: Close
+button: Help
+button: &Add
+items rows 10; tooltip of row 0: None
+context menu: ['Zoom to Item', 'Pan to Item', 'Add Layer', 'Download Assets…', 'Details…']

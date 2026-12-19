@@ -1,0 +1,786 @@
+provider	id	name	group	deprecated	expression	data_defined
+3d	3d:tessellate	Tessellate	Vector geometry			
+gdal	gdal:aspect	Aspect	Raster analysis			
+gdal	gdal:assignprojection	Assign projection	Raster projections			
+gdal	gdal:buffervectors	Buffer vectors	Vector geoprocessing			
+gdal	gdal:buildvirtualraster	Build virtual raster	Raster miscellaneous			
+gdal	gdal:buildvirtualvector	Build virtual vector	Vector miscellaneous			
+gdal	gdal:cliprasterbyextent	Clip raster by extent	Raster extraction			
+gdal	gdal:cliprasterbymasklayer	Clip raster by mask layer	Raster extraction			
+gdal	gdal:clipvectorbyextent	Clip vector by extent	Vector geoprocessing			
+gdal	gdal:clipvectorbypolygon	Clip vector by mask layer	Vector geoprocessing			
+gdal	gdal:colorrelief	Color relief	Raster analysis			
+gdal	gdal:contour	Contour	Raster extraction			
+gdal	gdal:contour_polygon	Contour Polygons	Raster extraction			
+gdal	gdal:convertformat	Convert format	Vector conversion			
+gdal	gdal:createcog	Create Cloud Optimized GeoTIFF	Raster conversion			
+gdal	gdal:dataset_identify	Dataset identification	Miscellaneous			
+gdal	gdal:dissolve	Dissolve	Vector geoprocessing			
+gdal	gdal:executesql	Execute SQL	Vector miscellaneous			
+gdal	gdal:extractprojection	Extract projection	Raster projections			
+gdal	gdal:fillnodata	Fill NoData	Raster analysis			
+gdal	gdal:gdal2tiles	gdal2tiles	Raster miscellaneous			
+gdal	gdal:gdal2xyz	gdal2xyz	Raster conversion			
+gdal	gdal:gdalinfo	Raster information	Raster miscellaneous			
+gdal	gdal:gridaverage	Grid (Moving average)	Raster analysis			
+gdal	gdal:griddatametrics	Grid (Data metrics)	Raster analysis			
+gdal	gdal:gridinversedistance	Grid (Inverse distance to a power)	Raster analysis			
+gdal	gdal:gridinversedistancenearestneighbor	Grid (IDW with nearest neighbor searching)	Raster analysis			
+gdal	gdal:gridlinear	Grid (Linear)	Raster analysis			
+gdal	gdal:gridnearestneighbor	Grid (Nearest neighbor)	Raster analysis			
+gdal	gdal:hillshade	Hillshade	Raster analysis			
+gdal	gdal:importvectorintopostgisdatabaseavailableconnections	Export to PostgreSQL (available connections)	Vector miscellaneous			
+gdal	gdal:importvectorintopostgisdatabasenewconnection	Export to PostgreSQL (new connection)	Vector miscellaneous			
+gdal	gdal:merge	Merge	Raster miscellaneous			
+gdal	gdal:nearblack	Near black	Raster analysis			
+gdal	gdal:offsetcurve	Offset curve	Vector geoprocessing			
+gdal	gdal:ogrinfo	Vector information	Vector miscellaneous			
+gdal	gdal:ogrinfojson	Vector information (JSON)	Vector miscellaneous			
+gdal	gdal:onesidebuffer	One side buffer	Vector geoprocessing			
+gdal	gdal:overviews	Build overviews (pyramids)	Raster miscellaneous			
+gdal	gdal:pansharp	Pansharpening	Raster miscellaneous			
+gdal	gdal:pcttorgb	PCT to RGB	Raster conversion			
+gdal	gdal:pointsalonglines	Points along lines	Vector geoprocessing			
+gdal	gdal:polygonize	Polygonize (raster to vector)	Raster conversion			
+gdal	gdal:proximity	Proximity (raster distance)	Raster analysis			
+gdal	gdal:rastercalculator	Raster calculator	Raster miscellaneous			
+gdal	gdal:rasterize	Rasterize (vector to raster)	Vector conversion			
+gdal	gdal:rasterize_over	Rasterize (overwrite with attribute)	Vector conversion			
+gdal	gdal:rasterize_over_fixed_value	Rasterize (overwrite with fixed value)	Vector conversion			
+gdal	gdal:rearrange_bands	Rearrange bands	Raster conversion			
+gdal	gdal:retile	Retile	Raster miscellaneous			
+gdal	gdal:rgbtopct	RGB to PCT	Raster conversion			
+gdal	gdal:roughness	Roughness	Raster analysis			
+gdal	gdal:sieve	Sieve	Raster analysis			
+gdal	gdal:slope	Slope	Raster analysis			
+gdal	gdal:tileindex	Tile index	Raster miscellaneous			
+gdal	gdal:tpitopographicpositionindex	Topographic Position Index (TPI)	Raster analysis			
+gdal	gdal:translate	Translate (convert format)	Raster conversion			
+gdal	gdal:triterrainruggednessindex	Terrain Ruggedness Index (TRI)	Raster analysis			
+gdal	gdal:viewshed	Viewshed	Raster miscellaneous			
+gdal	gdal:warpreproject	Warp (reproject)	Raster projections			
+grass	grass:g.extension.list	g.extension.list	General (g.*)			
+grass	grass:g.extension.manage	g.extension.manage	General (g.*)			
+grass	grass:g.version	g.version	General (g.*)			
+grass	grass:i.albedo	i.albedo	Imagery (i.*)			
+grass	grass:i.aster.toar	i.aster.toar	Imagery (i.*)			
+grass	grass:i.atcorr	i.atcorr	Imagery (i.*)			
+grass	grass:i.biomass	i.biomass	Imagery (i.*)			
+grass	grass:i.cca	i.cca	Imagery (i.*)			
+grass	grass:i.cluster	i.cluster	Imagery (i.*)			
+grass	grass:i.colors.enhance	i.colors.enhance	Imagery (i.*)			
+grass	grass:i.eb.eta	i.eb.eta	Imagery (i.*)			
+grass	grass:i.eb.evapfr	i.eb.evapfr	Imagery (i.*)			
+grass	grass:i.eb.hsebal01.coords	i.eb.hsebal01.coords	Imagery (i.*)			
+grass	grass:i.eb.netrad	i.eb.netrad	Imagery (i.*)			
+grass	grass:i.eb.soilheatflux	i.eb.soilheatflux	Imagery (i.*)			
+grass	grass:i.emissivity	i.emissivity	Imagery (i.*)			
+grass	grass:i.evapo.mh	i.evapo.mh	Imagery (i.*)			
+grass	grass:i.evapo.pm	i.evapo.pm	Imagery (i.*)			
+grass	grass:i.evapo.pt	i.evapo.pt	Imagery (i.*)			
+grass	grass:i.evapo.time	i.evapo.time	Imagery (i.*)			
+grass	grass:i.fft	i.fft	Imagery (i.*)			
+grass	grass:i.gensig	i.gensig	Imagery (i.*)			
+grass	grass:i.gensigset	i.gensigset	Imagery (i.*)			
+grass	grass:i.group	i.group	Imagery (i.*)			
+grass	grass:i.his.rgb	i.his.rgb	Imagery (i.*)			
+grass	grass:i.ifft	i.ifft	Imagery (i.*)			
+grass	grass:i.image.mosaic	i.image.mosaic	Imagery (i.*)			
+grass	grass:i.in.spotvgt	i.in.spotvgt	Imagery (i.*)			
+grass	grass:i.landsat.acca	i.landsat.acca	Imagery (i.*)			
+grass	grass:i.landsat.toar	i.landsat.toar	Imagery (i.*)			
+grass	grass:i.maxlik	i.maxlik	Imagery (i.*)			
+grass	grass:i.modis.qc	i.modis.qc	Imagery (i.*)			
+grass	grass:i.oif	i.oif	Imagery (i.*)			
+grass	grass:i.pansharpen	i.pansharpen	Imagery (i.*)			
+grass	grass:i.pca	i.pca	Imagery (i.*)			
+grass	grass:i.rgb.his	i.rgb.his	Imagery (i.*)			
+grass	grass:i.segment	i.segment	Imagery (i.*)			
+grass	grass:i.smap	i.smap	Imagery (i.*)			
+grass	grass:i.tasscap	i.tasscap	Imagery (i.*)			
+grass	grass:i.topo.coor.ill	i.topo.coor.ill	Imagery (i.*)			
+grass	grass:i.topo.corr	i.topo.corr	Imagery (i.*)			
+grass	grass:i.vi	i.vi	Imagery (i.*)			
+grass	grass:i.zc	i.zc	Imagery (i.*)			
+grass	grass:m.cogo	m.cogo	Miscellaneous (m.*)			
+grass	grass:nviz	nviz	Visualization(NVIZ)			
+grass	grass:r.basins.fill	r.basins.fill	Raster (r.*)			
+grass	grass:r.blend.combine	r.blend.combine	Raster (r.*)			
+grass	grass:r.blend.rgb	r.blend.rgb	Raster (r.*)			
+grass	grass:r.buffer	r.buffer	Raster (r.*)			
+grass	grass:r.buffer.lowmem	r.buffer.lowmem	Raster (r.*)			
+grass	grass:r.carve	r.carve	Raster (r.*)			
+grass	grass:r.category	r.category	Raster (r.*)			
+grass	grass:r.category.out	r.category.out	Raster (r.*)			
+grass	grass:r.circle	r.circle	Raster (r.*)			
+grass	grass:r.clump	r.clump	Raster (r.*)			
+grass	grass:r.coin	r.coin	Raster (r.*)			
+grass	grass:r.colors	r.colors	Raster (r.*)			
+grass	grass:r.colors.out	r.colors.out	Raster (r.*)			
+grass	grass:r.colors.stddev	r.colors.stddev	Raster (r.*)			
+grass	grass:r.composite	r.composite	Raster (r.*)			
+grass	grass:r.contour	r.contour	Raster (r.*)			
+grass	grass:r.cost	r.cost	Raster (r.*)			
+grass	grass:r.covar	r.covar	Raster (r.*)			
+grass	grass:r.cross	r.cross	Raster (r.*)			
+grass	grass:r.describe	r.describe	Raster (r.*)			
+grass	grass:r.distance	r.distance	Raster (r.*)			
+grass	grass:r.drain	r.drain	Raster (r.*)			
+grass	grass:r.fill.dir	r.fill.dir	Raster (r.*)			
+grass	grass:r.fill.stats	r.fill.stats	Raster (r.*)			
+grass	grass:r.fillnulls	r.fillnulls	Raster (r.*)			
+grass	grass:r.flow	r.flow	Raster (r.*)			
+grass	grass:r.geomorphon	r.geomorphon	Raster (r.*)			
+grass	grass:r.grow	r.grow	Raster (r.*)			
+grass	grass:r.grow.distance	r.grow.distance	Raster (r.*)			
+grass	grass:r.gwflow	r.gwflow	Raster (r.*)			
+grass	grass:r.his	r.his	Raster (r.*)			
+grass	grass:r.horizon	r.horizon	Raster (r.*)			
+grass	grass:r.horizon.height	r.horizon.height	Raster (r.*)			
+grass	grass:r.in.lidar	r.in.lidar	Raster (r.*)			
+grass	grass:r.in.lidar.info	r.in.lidar.info	Raster (r.*)			
+grass	grass:r.info	r.info	Raster (r.*)			
+grass	grass:r.kappa	r.kappa	Raster (r.*)			
+grass	grass:r.lake	r.lake	Raster (r.*)			
+grass	grass:r.latlong	r.latlong	Raster (r.*)			
+grass	grass:r.li.cwed	r.li.cwed	Raster (r.*)			
+grass	grass:r.li.cwed.ascii	r.li.cwed.ascii	Raster (r.*)			
+grass	grass:r.li.dominance	r.li.dominance	Raster (r.*)			
+grass	grass:r.li.dominance.ascii	r.li.dominance.ascii	Raster (r.*)			
+grass	grass:r.li.edgedensity	r.li.edgedensity	Raster (r.*)			
+grass	grass:r.li.edgedensity.ascii	r.li.edgedensity.ascii	Raster (r.*)			
+grass	grass:r.li.mpa	r.li.mpa	Raster (r.*)			
+grass	grass:r.li.mpa.ascii	r.li.mpa.ascii	Raster (r.*)			
+grass	grass:r.li.mps	r.li.mps	Raster (r.*)			
+grass	grass:r.li.mps.ascii	r.li.mps.ascii	Raster (r.*)			
+grass	grass:r.li.padcv	r.li.padcv	Raster (r.*)			
+grass	grass:r.li.padcv.ascii	r.li.padcv.ascii	Raster (r.*)			
+grass	grass:r.li.padrange	r.li.padrange	Raster (r.*)			
+grass	grass:r.li.padrange.ascii	r.li.padrange.ascii	Raster (r.*)			
+grass	grass:r.li.padsd	r.li.padsd	Raster (r.*)			
+grass	grass:r.li.padsd.ascii	r.li.padsd.ascii	Raster (r.*)			
+grass	grass:r.li.patchdensity	r.li.patchdensity	Raster (r.*)			
+grass	grass:r.li.patchdensity.ascii	r.li.patchdensity.ascii	Raster (r.*)			
+grass	grass:r.li.patchnum	r.li.patchnum	Raster (r.*)			
+grass	grass:r.li.patchnum.ascii	r.li.patchnum.ascii	Raster (r.*)			
+grass	grass:r.li.pielou	r.li.pielou	Raster (r.*)			
+grass	grass:r.li.pielou.ascii	r.li.pielou.ascii	Raster (r.*)			
+grass	grass:r.li.renyi	r.li.renyi	Raster (r.*)			
+grass	grass:r.li.renyi.ascii	r.li.renyi.ascii	Raster (r.*)			
+grass	grass:r.li.richness	r.li.richness	Raster (r.*)			
+grass	grass:r.li.richness.ascii	r.li.richness.ascii	Raster (r.*)			
+grass	grass:r.li.shannon	r.li.shannon	Raster (r.*)			
+grass	grass:r.li.shannon.ascii	r.li.shannon.ascii	Raster (r.*)			
+grass	grass:r.li.shape	r.li.shape	Raster (r.*)			
+grass	grass:r.li.shape.ascii	r.li.shape.ascii	Raster (r.*)			
+grass	grass:r.li.simpson	r.li.simpson	Raster (r.*)			
+grass	grass:r.li.simpson.ascii	r.li.simpson.ascii	Raster (r.*)			
+grass	grass:r.mapcalc.simple	r.mapcalc.simple	Raster (r.*)			
+grass	grass:r.mask.rast	r.mask.rast	Raster (r.*)			
+grass	grass:r.mask.vect	r.mask.vect	Raster (r.*)			
+grass	grass:r.mfilter	r.mfilter	Raster (r.*)			
+grass	grass:r.mode	r.mode	Raster (r.*)			
+grass	grass:r.neighbors	r.neighbors	Raster (r.*)			
+grass	grass:r.null	r.null	Raster (r.*)			
+grass	grass:r.out.ascii	r.out.ascii	Raster (r.*)			
+grass	grass:r.out.gridatb	r.out.gridatb	Raster (r.*)			
+grass	grass:r.out.mat	r.out.mat	Raster (r.*)			
+grass	grass:r.out.mpeg	r.out.mpeg	Raster (r.*)			
+grass	grass:r.out.png	r.out.png	Raster (r.*)			
+grass	grass:r.out.pov	r.out.pov	Raster (r.*)			
+grass	grass:r.out.ppm	r.out.ppm	Raster (r.*)			
+grass	grass:r.out.ppm3	r.out.ppm3	Raster (r.*)			
+grass	grass:r.out.vrml	r.out.vrml	Raster (r.*)			
+grass	grass:r.out.vtk	r.out.vtk	Raster (r.*)			
+grass	grass:r.out.xyz	r.out.xyz	Raster (r.*)			
+grass	grass:r.param.scale	r.param.scale	Raster (r.*)			
+grass	grass:r.patch	r.patch	Raster (r.*)			
+grass	grass:r.path	r.path	Raster (r.*)			
+grass	grass:r.path.coordinate.txt	r.path.coordinate.txt	Raster (r.*)			
+grass	grass:r.plane	r.plane	Raster (r.*)			
+grass	grass:r.profile	r.profile	Raster (r.*)			
+grass	grass:r.proj	r.proj	Raster (r.*)			
+grass	grass:r.quant	r.quant	Raster (r.*)			
+grass	grass:r.quantile	r.quantile	Raster (r.*)			
+grass	grass:r.quantile.plain	r.quantile.plain	Raster (r.*)			
+grass	grass:r.random	r.random	Raster (r.*)			
+grass	grass:r.random.cells	r.random.cells	Raster (r.*)			
+grass	grass:r.random.surface	r.random.surface	Raster (r.*)			
+grass	grass:r.reclass	r.reclass	Raster (r.*)			
+grass	grass:r.reclass.area	r.reclass.area	Raster (r.*)			
+grass	grass:r.recode	r.recode	Raster (r.*)			
+grass	grass:r.regression.line	r.regression.line	Raster (r.*)			
+grass	grass:r.regression.multi	r.regression.multi	Raster (r.*)			
+grass	grass:r.relief	r.relief	Raster (r.*)			
+grass	grass:r.relief.scaling	r.relief.scaling	Raster (r.*)			
+grass	grass:r.report	r.report	Raster (r.*)			
+grass	grass:r.resamp.bspline	r.resamp.bspline	Raster (r.*)			
+grass	grass:r.resamp.filter	r.resamp.filter	Raster (r.*)			
+grass	grass:r.resamp.interp	r.resamp.interp	Raster (r.*)			
+grass	grass:r.resamp.rst	r.resamp.rst	Raster (r.*)			
+grass	grass:r.resamp.stats	r.resamp.stats	Raster (r.*)			
+grass	grass:r.resample	r.resample	Raster (r.*)			
+grass	grass:r.rescale	r.rescale	Raster (r.*)			
+grass	grass:r.rescale.eq	r.rescale.eq	Raster (r.*)			
+grass	grass:r.rgb	r.rgb	Raster (r.*)			
+grass	grass:r.ros	r.ros	Raster (r.*)			
+grass	grass:r.series	r.series	Raster (r.*)			
+grass	grass:r.series.accumulate	r.series.accumulate	Raster (r.*)			
+grass	grass:r.series.interp	r.series.interp	Raster (r.*)			
+grass	grass:r.shade	r.shade	Raster (r.*)			
+grass	grass:r.sim.sediment	r.sim.sediment	Raster (r.*)			
+grass	grass:r.sim.water	r.sim.water	Raster (r.*)			
+grass	grass:r.slope.aspect	r.slope.aspect	Raster (r.*)			
+grass	grass:r.solute.transport	r.solute.transport	Raster (r.*)			
+grass	grass:r.spread	r.spread	Raster (r.*)			
+grass	grass:r.spreadpath	r.spreadpath	Raster (r.*)			
+grass	grass:r.statistics	r.statistics	Raster (r.*)			
+grass	grass:r.stats	r.stats	Raster (r.*)			
+grass	grass:r.stats.quantile.out	r.stats.quantile.out	Raster (r.*)			
+grass	grass:r.stats.quantile.rast	r.stats.quantile.rast	Raster (r.*)			
+grass	grass:r.stats.zonal	r.stats.zonal	Raster (r.*)			
+grass	grass:r.stream.extract	r.stream.extract	Raster (r.*)			
+grass	grass:r.sun.incidout	r.sun.incidout	Raster (r.*)			
+grass	grass:r.sun.insoltime	r.sun.insoltime	Raster (r.*)			
+grass	grass:r.sunhours	r.sunhours	Raster (r.*)			
+grass	grass:r.sunmask.datetime	r.sunmask.datetime	Raster (r.*)			
+grass	grass:r.sunmask.position	r.sunmask.position	Raster (r.*)			
+grass	grass:r.surf.area	r.surf.area	Raster (r.*)			
+grass	grass:r.surf.contour	r.surf.contour	Raster (r.*)			
+grass	grass:r.surf.fractal	r.surf.fractal	Raster (r.*)			
+grass	grass:r.surf.gauss	r.surf.gauss	Raster (r.*)			
+grass	grass:r.surf.idw	r.surf.idw	Raster (r.*)			
+grass	grass:r.surf.random	r.surf.random	Raster (r.*)			
+grass	grass:r.terraflow	r.terraflow	Raster (r.*)			
+grass	grass:r.texture	r.texture	Raster (r.*)			
+grass	grass:r.thin	r.thin	Raster (r.*)			
+grass	grass:r.tile	r.tile	Raster (r.*)			
+grass	grass:r.tileset	r.tileset	Raster (r.*)			
+grass	grass:r.to.vect	r.to.vect	Raster (r.*)			
+grass	grass:r.topidx	r.topidx	Raster (r.*)			
+grass	grass:r.topmodel	r.topmodel	Raster (r.*)			
+grass	grass:r.topmodel.topidxstats	r.topmodel.topidxstats	Raster (r.*)			
+grass	grass:r.transect	r.transect	Raster (r.*)			
+grass	grass:r.univar	r.univar	Raster (r.*)			
+grass	grass:r.uslek	r.uslek	Raster (r.*)			
+grass	grass:r.usler	r.usler	Raster (r.*)			
+grass	grass:r.viewshed	r.viewshed	Raster (r.*)			
+grass	grass:r.volume	r.volume	Raster (r.*)			
+grass	grass:r.walk.coords	r.walk.coords	Raster (r.*)			
+grass	grass:r.walk.points	r.walk.points	Raster (r.*)			
+grass	grass:r.walk.rast	r.walk.rast	Raster (r.*)			
+grass	grass:r.water.outlet	r.water.outlet	Raster (r.*)			
+grass	grass:r.watershed	r.watershed	Raster (r.*)			
+grass	grass:r.what.color	r.what.color	Raster (r.*)			
+grass	grass:r.what.coords	r.what.coords	Raster (r.*)			
+grass	grass:r.what.points	r.what.points	Raster (r.*)			
+grass	grass:v.buffer	v.buffer	Vector (v.*)			
+grass	grass:v.build.check	v.build.check	Vector (v.*)			
+grass	grass:v.build.polylines	v.build.polylines	Vector (v.*)			
+grass	grass:v.class	v.class	Vector (v.*)			
+grass	grass:v.clean	v.clean	Vector (v.*)			
+grass	grass:v.cluster	v.cluster	Vector (v.*)			
+grass	grass:v.db.select	v.db.select	Vector (v.*)			
+grass	grass:v.decimate	v.decimate	Vector (v.*)			
+grass	grass:v.delaunay	v.delaunay	Vector (v.*)			
+grass	grass:v.dissolve	v.dissolve	Vector (v.*)			
+grass	grass:v.distance	v.distance	Vector (v.*)			
+grass	grass:v.drape	v.drape	Vector (v.*)			
+grass	grass:v.edit	v.edit	Vector (v.*)			
+grass	grass:v.extract	v.extract	Vector (v.*)			
+grass	grass:v.extrude	v.extrude	Vector (v.*)			
+grass	grass:v.generalize	v.generalize	Vector (v.*)			
+grass	grass:v.hull	v.hull	Vector (v.*)			
+grass	grass:v.in.ascii	v.in.ascii	Vector (v.*)			
+grass	grass:v.in.dxf	v.in.dxf	Vector (v.*)			
+grass	grass:v.in.e00	v.in.e00	Vector (v.*)			
+grass	grass:v.in.geonames	v.in.geonames	Vector (v.*)			
+grass	grass:v.in.lidar	v.in.lidar	Vector (v.*)			
+grass	grass:v.in.lines	v.in.lines	Vector (v.*)			
+grass	grass:v.in.mapgen	v.in.mapgen	Vector (v.*)			
+grass	grass:v.in.wfs	v.in.wfs	Vector (v.*)			
+grass	grass:v.info	v.info	Vector (v.*)			
+grass	grass:v.kcv	v.kcv	Vector (v.*)			
+grass	grass:v.kernel.rast	v.kernel.rast	Vector (v.*)			
+grass	grass:v.kernel.vector	v.kernel.vector	Vector (v.*)			
+grass	grass:v.lidar.correction	v.lidar.correction	Vector (v.*)			
+grass	grass:v.lidar.edgedetection	v.lidar.edgedetection	Vector (v.*)			
+grass	grass:v.lidar.growing	v.lidar.growing	Vector (v.*)			
+grass	grass:v.mkgrid	v.mkgrid	Vector (v.*)			
+grass	grass:v.neighbors	v.neighbors	Vector (v.*)			
+grass	grass:v.net	v.net	Vector (v.*)			
+grass	grass:v.net.alloc	v.net.alloc	Vector (v.*)			
+grass	grass:v.net.allpairs	v.net.allpairs	Vector (v.*)			
+grass	grass:v.net.bridge	v.net.bridge	Vector (v.*)			
+grass	grass:v.net.centrality	v.net.centrality	Vector (v.*)			
+grass	grass:v.net.components	v.net.components	Vector (v.*)			
+grass	grass:v.net.connectivity	v.net.connectivity	Vector (v.*)			
+grass	grass:v.net.distance	v.net.distance	Vector (v.*)			
+grass	grass:v.net.flow	v.net.flow	Vector (v.*)			
+grass	grass:v.net.iso	v.net.iso	Vector (v.*)			
+grass	grass:v.net.nreport	v.net.nreport	Vector (v.*)			
+grass	grass:v.net.path	v.net.path	Vector (v.*)			
+grass	grass:v.net.report	v.net.report	Vector (v.*)			
+grass	grass:v.net.salesman	v.net.salesman	Vector (v.*)			
+grass	grass:v.net.spanningtree	v.net.spanningtree	Vector (v.*)			
+grass	grass:v.net.steiner	v.net.steiner	Vector (v.*)			
+grass	grass:v.net.timetable	v.net.timetable	Vector (v.*)			
+grass	grass:v.net.visibility	v.net.visibility	Vector (v.*)			
+grass	grass:v.normal	v.normal	Vector (v.*)			
+grass	grass:v.out.ascii	v.out.ascii	Vector (v.*)			
+grass	grass:v.out.dxf	v.out.dxf	Vector (v.*)			
+grass	grass:v.out.postgis	v.out.postgis	Vector (v.*)			
+grass	grass:v.out.pov	v.out.pov	Vector (v.*)			
+grass	grass:v.out.svg	v.out.svg	Vector (v.*)			
+grass	grass:v.out.vtk	v.out.vtk	Vector (v.*)			
+grass	grass:v.outlier	v.outlier	Vector (v.*)			
+grass	grass:v.overlay	v.overlay	Vector (v.*)			
+grass	grass:v.pack	v.pack	Vector (v.*)			
+grass	grass:v.parallel	v.parallel	Vector (v.*)			
+grass	grass:v.patch	v.patch	Vector (v.*)			
+grass	grass:v.perturb	v.perturb	Vector (v.*)			
+grass	grass:v.proj	v.proj	Vector (v.*)			
+grass	grass:v.qcount	v.qcount	Vector (v.*)			
+grass	grass:v.random	v.random	Vector (v.*)			
+grass	grass:v.rast.stats	v.rast.stats	Vector (v.*)			
+grass	grass:v.reclass	v.reclass	Vector (v.*)			
+grass	grass:v.rectify	v.rectify	Vector (v.*)			
+grass	grass:v.report	v.report	Vector (v.*)			
+grass	grass:v.sample	v.sample	Vector (v.*)			
+grass	grass:v.segment	v.segment	Vector (v.*)			
+grass	grass:v.select	v.select	Vector (v.*)			
+grass	grass:v.split	v.split	Vector (v.*)			
+grass	grass:v.surf.bspline	v.surf.bspline	Vector (v.*)			
+grass	grass:v.surf.idw	v.surf.idw	Vector (v.*)			
+grass	grass:v.surf.rst	v.surf.rst	Vector (v.*)			
+grass	grass:v.surf.rst.cvdev	v.surf.rst.cvdev	Vector (v.*)			
+grass	grass:v.to.3d	v.to.3d	Vector (v.*)			
+grass	grass:v.to.lines	v.to.lines	Vector (v.*)			
+grass	grass:v.to.points	v.to.points	Vector (v.*)			
+grass	grass:v.to.rast	v.to.rast	Vector (v.*)			
+grass	grass:v.transform	v.transform	Vector (v.*)			
+grass	grass:v.type	v.type	Vector (v.*)			
+grass	grass:v.univar	v.univar	Vector (v.*)			
+grass	grass:v.vect.stats	v.vect.stats	Vector (v.*)			
+grass	grass:v.voronoi	v.voronoi	Vector (v.*)			
+grass	grass:v.voronoi.skeleton	v.voronoi.skeleton	Vector (v.*)			
+grass	grass:v.what.rast	v.what.rast	Vector (v.*)			
+grass	grass:v.what.vect	v.what.vect	Vector (v.*)			
+native	native:addautoincrementalfield	Add autoincremental field	Vector table		yes	
+native	native:addfieldtoattributestable	Add field to attributes table	Vector table			
+native	native:addhistorymetadata	Add history metadata	Metadata tools			
+native	native:adduniquevalueindexfield	Add unique value index field	Vector table			
+native	native:addxyfields	Add X/Y fields to layer	Vector table			
+native	native:affinetransform	Affine transform	Vector geometry			yes
+native	native:aggregate	Aggregate	Vector geometry		yes	
+native	native:alignrasters	Align rasters	Raster tools	yes		
+native	native:alignsingleraster	Align raster	Raster tools	yes		
+native	native:angletonearest	Align points to features	Cartography			
+native	native:antimeridiansplit	Geodesic line split at antimeridian	Vector geometry			
+native	native:approximatemedialaxis	Approximate medial axis	Vector geometry			
+native	native:arrayoffsetlines	Array of offset (parallel) lines	Vector creation			yes
+native	native:arraytranslatedfeatures	Array of translated features	Vector creation			yes
+native	native:aspect	Aspect	Raster terrain analysis			
+native	native:assignprojection	Assign projection	Vector general			
+native	native:atlaslayouttoimage	Export atlas layout as image	Cartography		yes	
+native	native:atlaslayouttomultiplepdf	Export atlas layout as PDF (multiple files)	Cartography		yes	
+native	native:atlaslayouttopdf	Export atlas layout as PDF (single file)	Cartography		yes	
+native	native:b3dmtogltf	Convert B3DM to GLTF	3D Tiles			
+native	native:basicstatisticsforfields	Basic statistics for fields	Vector analysis			
+native	native:batchnominatimgeocoder	Batch Nominatim geocoder	Vector general			
+native	native:bookmarkstolayer	Convert spatial bookmarks to layer	Vector general			
+native	native:boundary	Boundary	Vector geometry			
+native	native:boundingboxes	Bounding boxes	Vector geometry			
+native	native:buffer	Buffer	Vector geometry			yes
+native	native:bufferbym	Variable width buffer (by M value)	Vector geometry			yes
+native	native:calculateexpression	Calculate expression	Modeler tools	yes		
+native	native:calculatevectoroverlaps	Overlap analysis	Vector analysis			
+native	native:categorizeusingstyle	Create categorized renderer from styles	Cartography		yes	
+native	native:cellstackpercentile	Cell stack percentile	Raster analysis			
+native	native:cellstackpercentrankfromrasterlayer	Cell stack percentrank from raster layer	Raster analysis			
+native	native:cellstackpercentrankfromvalue	Cell stack percent rank from value	Raster analysis			
+native	native:cellstatistics	Cell statistics	Raster analysis			
+native	native:centroids	Centroids	Vector geometry			yes
+native	native:channelnetworkfromdem	Channel network and drainage basins from DEM	Raster terrain analysis			
+native	native:channelnetworkfromflowdirandorder	Channel network and drainage basins from multiple inputs	Raster terrain analysis			
+native	native:checkgeometryangle	Small angles	Check geometry			
+native	native:checkgeometryarea	Small polygons	Check geometry			
+native	native:checkgeometrycontained	Features inside polygon	Check geometry			
+native	native:checkgeometrydangle	Dangle-end lines	Check geometry			
+native	native:checkgeometrydegeneratepolygon	Degenerate polygons	Check geometry			
+native	native:checkgeometryduplicate	Duplicated geometries	Check geometry			
+native	native:checkgeometryduplicatenodes	Duplicated vertices	Check geometry			
+native	native:checkgeometryfollowboundaries	Polygons exceeding boundaries	Check geometry			
+native	native:checkgeometrygap	Small gaps	Check geometry			
+native	native:checkgeometryhole	Holes	Check geometry			
+native	native:checkgeometrylineintersection	Lines intersecting each other	Check geometry			
+native	native:checkgeometrylinelayerintersection	Lines intersecting other layer	Check geometry			
+native	native:checkgeometrymissingvertex	Missing vertices along borders	Check geometry			
+native	native:checkgeometrymultipart	Strictly multipart	Check geometry			
+native	native:checkgeometryoverlap	Overlaps	Check geometry			
+native	native:checkgeometrypointcoveredbyline	Points outside lines	Check geometry			
+native	native:checkgeometrypointinpolygon	Points outside polygons	Check geometry			
+native	native:checkgeometrysegmentlength	Small segments	Check geometry			
+native	native:checkgeometryselfcontact	Self-contacts	Check geometry			
+native	native:checkgeometryselfintersection	Self-intersections	Check geometry			
+native	native:checkgeometrysliverpolygon	Sliver polygons	Check geometry			
+native	native:checkvalidity	Check validity	Vector geometry			
+native	native:climbalongline	Climb along line	Vector analysis			
+native	native:clip	Clip	Vector overlay			
+native	native:collect	Collect geometries	Vector geometry			
+native	native:combinestyles	Combine style databases	Cartography			
+native	native:concavehull	Concave hull (by layer)	Vector geometry			
+native	native:concavehullbyfeature	Concave hull (by feature)	Vector geometry			
+native	native:condition	Conditional branch	Modeler tools	yes		
+native	native:convertgeometrytype	Convert geometry type	Vector geometry			
+native	native:convertgpsdata	Convert GPS data	GPS			
+native	native:convertgpxfeaturetype	Convert GPX feature type	GPS			
+native	native:converttocurves	Convert to curved geometries	Vector geometry			yes
+native	native:convexhull	Convex hull	Vector geometry			
+native	native:copylayermetadata	Copy layer metadata	Metadata tools			
+native	native:countpointsinpolygon	Count points in polygon	Vector analysis			
+native	native:coverageclean	Clean coverage	Vector coverage			
+native	native:coveragesimplify	Simplify coverage	Vector coverage			
+native	native:coverageunion	Dissolve coverage	Vector coverage			
+native	native:coveragevalidate	Validate coverage	Vector coverage			
+native	native:createattributeindex	Create attribute index	Vector general			
+native	native:createconstantrasterlayer	Create constant raster layer	Raster creation			
+native	native:createdirectory	Create directory	Modeler tools	yes		
+native	native:creategrid	Create grid	Vector creation			
+native	native:createpointslayerfromtable	Create points layer from table	Vector creation			
+native	native:createrandombinomialrasterlayer	Create random raster layer (binomial distribution)	Raster creation			
+native	native:createrandomexponentialrasterlayer	Create random raster layer (exponential distribution)	Raster creation			
+native	native:createrandomgammarasterlayer	Create random raster layer (gamma distribution)	Raster creation			
+native	native:createrandomgeometricrasterlayer	Create random raster layer (geometric distribution)	Raster creation			
+native	native:createrandomnegativebinomialrasterlayer	Create random raster layer (negative binomial distribution)	Raster creation			
+native	native:createrandomnormalrasterlayer	Create random raster layer (normal distribution)	Raster creation			
+native	native:createrandompoissonrasterlayer	Create random raster layer (poisson distribution)	Raster creation			
+native	native:createrandomuniformrasterlayer	Create random raster layer (uniform distribution)	Raster creation			
+native	native:createspatialindex	Create spatial index	Vector general			
+native	native:dbscanclustering	DBSCAN clustering	Vector analysis			
+native	native:definecurrentprojection	Define projection	Vector general			
+native	native:delaunaytriangulation	Delaunay triangulation	Vector geometry			
+native	native:deletecolumn	Drop field(s)	Vector table			
+native	native:deleteduplicategeometries	Delete duplicate geometries	Vector general			
+native	native:deleteholes	Delete holes	Vector geometry			yes
+native	native:densifygeometries	Densify by count	Vector geometry			yes
+native	native:densifygeometriesgivenaninterval	Densify by interval	Vector geometry			yes
+native	native:detectvectorchanges	Detect dataset changes	Vector general			
+native	native:difference	Difference	Vector overlay			
+native	native:dissolve	Dissolve	Vector geometry			
+native	native:distancematrix	Distance matrix	Vector analysis			
+native	native:distancetonearesthub	Distance to nearest hub	Vector analysis			
+native	native:downloadgpsdata	Download GPS data from device	GPS			
+native	native:downloadvectortiles	Download vector tiles	Vector tiles			
+native	native:dropgeometries	Drop geometries	Vector general			
+native	native:dropmzvalues	Drop M/Z values	Vector geometry			
+native	native:dtmslopebasedfilter	DTM filter (slope-based)	Raster terrain analysis			
+native	native:dxfexport	Export layers to DXF	Vector general			
+native	native:equaltofrequency	Equal to frequency	Raster analysis			
+native	native:executesql	Execute SQL	Vector general			
+native	native:explodehstorefield	Explode HStore Field	Vector table			
+native	native:explodelines	Explode lines	Vector geometry			
+native	native:exportaddgeometrycolumns	Add geometry attributes	Vector geometry			
+native	native:exportlayermetadata	Export layer metadata	Metadata tools			
+native	native:exportlayersinformation	Export layer(s) information	Layer tools			
+native	native:exportmeshedges	Export mesh edges	Mesh			
+native	native:exportmeshfaces	Export mesh faces	Mesh			
+native	native:exportmeshongrid	Export mesh on grid	Mesh			
+native	native:exportmeshvertices	Export mesh vertices	Mesh			
+native	native:exporttospreadsheet	Export to spreadsheet	Layer tools			
+native	native:extendlines	Extend lines	Vector geometry			yes
+native	native:extenttolayer	Create layer from extent	Vector creation			
+native	native:extractbinary	Extract binary field	Vector table		yes	
+native	native:extractbyattribute	Extract by attribute	Vector selection			
+native	native:extractbyexpression	Extract by expression	Vector selection		yes	
+native	native:extractbyextent	Extract/clip by extent	Vector overlay			
+native	native:extractbylocation	Extract by location	Vector selection			
+native	native:extractlabels	Extract labels	Cartography			
+native	native:extractmvalues	Extract M values	Vector geometry			
+native	native:extractnetworkendpoints	Extract network end points	Network analysis			
+native	native:extractspecificvertices	Extract specific vertices	Vector geometry			
+native	native:extractvertices	Extract vertices	Vector geometry			
+native	native:extractwithindistance	Extract within distance	Vector selection			yes
+native	native:extractzvalues	Extract Z values	Vector geometry			
+native	native:extrude	Extrude	Vector geometry			yes
+native	native:fieldcalculator	Field calculator	Vector table		yes	
+native	native:filedownloader	Download file via HTTP(S)	File tools			
+native	native:fileuploader	Upload a file via HTTP(S)	File tools			
+native	native:fillnodata	Fill NoData cells	Raster tools			
+native	native:fillsinkswangliu	Fill sinks (Wang & Liu)	Raster terrain analysis			
+native	native:filter	Feature filter	Modeler tools	yes		
+native	native:filterbygeometry	Filter by geometry type	Vector selection			
+native	native:filterlayersbytype	Filter layers by type	Modeler tools	yes		
+native	native:filterverticesbym	Filter vertices by M value	Vector geometry			yes
+native	native:filterverticesbyz	Filter vertices by Z value	Vector geometry			yes
+native	native:findprojection	Find projection	Vector general			
+native	native:fixgeometries	Fix geometries	Vector geometry			
+native	native:fixgeometryangle	Delete small angles	Fix geometry			
+native	native:fixgeometryarea	Fix small polygons	Fix geometry			
+native	native:fixgeometrydeletefeatures	Delete features	Fix geometry			
+native	native:fixgeometryduplicatenodes	Delete duplicated vertices	Fix geometry			
+native	native:fixgeometrygap	Fill gaps	Fix geometry			
+native	native:fixgeometryhole	Fill holes	Fix geometry			
+native	native:fixgeometrymissingvertex	Add missing vertices along borders	Fix geometry			
+native	native:fixgeometrymultipart	Convert to strictly multipart	Fix geometry			
+native	native:fixgeometryoverlap	Delete overlaps	Fix geometry			
+native	native:fixgeometryselfintersection	Split self-intersecting geometries	Fix geometry			
+native	native:flattenrelationships	Flatten relationship	Vector general			
+native	native:flowconnectivity	Flow connectivity	Raster terrain analysis			
+native	native:flowdirection	Flow direction	Raster terrain analysis			
+native	native:forceccw	Force polygons counter-clockwise	Vector geometry			
+native	native:forcecw	Force polygons clockwise	Vector geometry			
+native	native:forcerhr	Force right-hand-rule	Vector geometry			
+native	native:fuzzifyrastergaussianmembership	Fuzzify raster (gaussian membership)	Raster analysis			
+native	native:fuzzifyrasterlargemembership	Fuzzify raster (large membership)	Raster analysis			
+native	native:fuzzifyrasterlinearmembership	Fuzzify raster (linear membership)	Raster analysis			
+native	native:fuzzifyrasternearmembership	Fuzzify raster (near membership)	Raster analysis			
+native	native:fuzzifyrasterpowermembership	Fuzzify raster (power membership)	Raster analysis			
+native	native:fuzzifyrastersmallmembership	Fuzzify raster (small membership)	Raster analysis			
+native	native:generateelevationprofileimage	Generate elevation profile image	Plots			
+native	native:generatepointspixelcentroidsinsidepolygons	Generate points (pixel centroids) inside polygons	Vector creation			
+native	native:geometrybyexpression	Geometry by expression	Vector geometry		yes	
+native	native:globaltpsinterpolation	Thin Plate Spline interpolation (global)	Interpolation			
+native	native:gltftovector	Convert GLTF to vector features	3D Tiles			
+native	native:greaterthanfrequency	Greater than frequency	Raster analysis			
+native	native:heatmapkerneldensityestimation	Heatmap (Kernel Density Estimation)	Interpolation			
+native	native:highestpositioninrasterstack	Highest position in raster stack	Raster analysis			
+native	native:hillshade	Hillshade	Raster terrain analysis			
+native	native:httprequest	HTTP(S) POST/GET request	File tools			
+native	native:hublines	Join by lines (hub lines)	Vector analysis			yes
+native	native:hypsometriccurves	Hypsometric curves	Raster terrain analysis			
+native	native:idwinterpolation	IDW interpolation	Interpolation			
+native	native:importintopostgis	Export to PostgreSQL	Database			
+native	native:importintospatialite	Export to SpatiaLite	Database			
+native	native:importintospatialiteregistered	Export to SpatiaLite (registered)	Database			
+native	native:importphotos	Import geotagged photos	Vector creation			
+native	native:interpolatepoint	Interpolate point on line	Vector geometry			yes
+native	native:intersection	Intersection	Vector overlay			
+native	native:joinattributesbylocation	Join attributes by location	Vector general			
+native	native:joinattributestable	Join attributes by field value	Vector general			
+native	native:joinbylocationsummary	Join attributes by location (summary)	Vector general			
+native	native:joinbynearest	Join attributes by nearest	Vector general			
+native	native:keepnbiggestparts	Keep N biggest parts	Vector geometry			yes
+native	native:kmeansclustering	K-means clustering	Vector analysis			
+native	native:layertobookmarks	Convert layer to spatial bookmarks	Vector general		yes	
+native	native:lessthanfrequency	Less than frequency	Raster analysis			
+native	native:linedensity	Line density	Interpolation			
+native	native:lineintersections	Line intersections	Vector overlay			
+native	native:linesubstring	Line substring	Vector geometry			yes
+native	native:listuniquevalues	List unique values	Vector analysis			
+native	native:loadlayer	Load layer into project	Modeler tools	yes		
+native	native:localtpsinterpolation	Thin Plate Spline interpolation (local)	Interpolation			
+native	native:lowestpositioninrasterstack	Lowest position in raster stack	Raster analysis			
+native	native:meancoordinates	Mean coordinate(s)	Vector analysis			
+native	native:mergelines	Merge lines	Vector geometry			
+native	native:mergevectorlayers	Merge vector layers	Vector general			
+native	native:meshcontours	Export contours	Mesh			
+native	native:meshexportcrosssection	Export cross section dataset values on lines from mesh	Mesh			
+native	native:meshexporttimeseries	Export time series values from points of a mesh dataset	Mesh			
+native	native:meshrasterize	Rasterize mesh dataset	Mesh			
+native	native:minimumboundinggeometry	Minimum bounding geometry	Vector geometry			
+native	native:minimumenclosingcircle	Minimum enclosing circles	Vector geometry			
+native	native:modelerrastercalc	Raster calculator	Raster analysis	yes	yes	
+native	native:modelervirtualrastercalc	Raster calculator (virtual)	Raster analysis	yes	yes	
+native	native:multidifference	Difference (multiple)	Vector overlay			
+native	native:multiintersection	Intersection (multiple)	Vector overlay			
+native	native:multiparttosingleparts	Multipart to singleparts	Vector geometry			
+native	native:multiringconstantbuffer	Multi-ring buffer (constant distance)	Vector geometry			yes
+native	native:multiunion	Union (multiple)	Vector overlay			
+native	native:nearestneighbouranalysis	Nearest neighbour analysis	Vector analysis			
+native	native:offsetline	Offset lines	Vector geometry			yes
+native	native:openurl	Open file or URL	File tools			
+native	native:orderbyexpression	Order by expression	Vector general		yes	
+native	native:orientedminimumboundingbox	Oriented minimum bounding box	Vector geometry			
+native	native:orthogonalize	Orthogonalize	Vector geometry			yes
+native	native:package	Package layers	Database			
+native	native:pixelstopoints	Raster pixels to points	Vector creation			
+native	native:pixelstopolygons	Raster pixels to polygons	Vector creation			
+native	native:pointonsurface	Point on surface	Vector geometry			yes
+native	native:pointsalonglines	Points along geometry	Vector geometry			yes
+native	native:pointstopath	Points to path	Vector creation		yes	
+native	native:pointtolayer	Create layer from point	Vector creation			
+native	native:poleofinaccessibility	Pole of inaccessibility	Vector geometry			yes
+native	native:polygonfromlayerextent	Extract layer extent	Layer tools			
+native	native:polygonize	Polygonize	Vector geometry			
+native	native:polygonstolines	Polygons to lines	Vector geometry			
+native	native:postgisexecuteandloadsql	PostgreSQL execute and load SQL	Database			
+native	native:postgisexecutesql	PostgreSQL execute SQL	Database			
+native	native:printlayoutmapextenttolayer	Print layout map extent to layer	Cartography			
+native	native:printlayouttoimage	Export print layout as image	Cartography			
+native	native:printlayouttopdf	Export print layout as PDF	Cartography			
+native	native:projectpointcartesian	Project points (Cartesian)	Vector geometry			yes
+native	native:promotetomulti	Promote to multipart	Vector geometry			
+native	native:raiseexception	Raise exception	Modeler tools	yes	yes	
+native	native:raisemessage	Raise message	Modeler tools	yes	yes	
+native	native:raisewarning	Raise warning	Modeler tools	yes	yes	
+native	native:randomextract	Random extract	Vector selection			
+native	native:randomextractwithinsubsets	Random extract within subsets	Vector selection			
+native	native:randompointsinextent	Random points in extent	Vector creation			
+native	native:randompointsinpolygons	Random points in polygons	Vector creation			yes
+native	native:randompointsonlines	Random points on lines	Vector creation			yes
+native	native:randomselection	Random selection	Vector selection			
+native	native:randomselectionwithinsubsets	Random selection within subsets	Vector selection			
+native	native:rasterbooleanand	Raster boolean AND	Raster analysis			
+native	native:rastercalc	Raster calculator	Raster analysis	yes	yes	
+native	native:rastercellindex	Raster grid cell index	Raster analysis			
+native	native:rasterfeaturepreservingsmoothing	Feature preserving DEM smoothing	Raster analysis			
+native	native:rastergaussianblur	Gaussian blur	Raster analysis			
+native	native:rasterize	Convert map to raster	Raster tools			
+native	native:rasterlayerproperties	Raster layer properties	Raster analysis			
+native	native:rasterlayerstatistics	Raster layer statistics	Raster analysis			
+native	native:rasterlayeruniquevaluesreport	Raster layer unique values report	Raster analysis			
+native	native:rasterlayerzonalstats	Raster layer zonal statistics	Raster analysis			
+native	native:rasterlogicalor	Raster boolean OR	Raster analysis			
+native	native:rasterminmax	Raster minimum/maximum	Raster analysis			
+native	native:rasterrank	Raster rank	Raster analysis			
+native	native:rastersampling	Sample raster values	Raster analysis			
+native	native:rastersurfacevolume	Raster surface volume	Raster analysis			
+native	native:reclassifybylayer	Reclassify by layer	Raster analysis			
+native	native:reclassifybytable	Reclassify by table	Raster analysis			
+native	native:rectanglesovalsdiamonds	Rectangles, ovals, diamonds	Vector geometry			yes
+native	native:refactorfields	Refactor fields	Vector table			
+native	native:relief	Relief	Raster terrain analysis			
+native	native:removeduplicatesbyattribute	Delete duplicates by attribute	Vector general			
+native	native:removeduplicatevertices	Remove duplicate vertices	Vector geometry			yes
+native	native:removenullgeometries	Remove null geometries	Vector geometry			
+native	native:removepartsbyarea	Remove parts by area	Vector geometry			yes
+native	native:removepartsbylength	Remove parts by length	Vector geometry			yes
+native	native:renamelayer	Rename layer	Modeler tools	yes		
+native	native:renametablefield	Rename field	Vector table			
+native	native:repairshapefile	Repair Shapefile	Vector general			
+native	native:reprojectlayer	Reproject layer	Vector general			
+native	native:rescaleraster	Rescale raster	Raster analysis			
+native	native:retainfields	Retain fields	Vector table			
+native	native:reverselinedirection	Reverse line direction	Vector geometry			
+native	native:rotatefeatures	Rotate	Vector geometry			yes
+native	native:roundness	Roundness	Vector geometry			
+native	native:roundrastervalues	Round raster	Raster analysis			
+native	native:ruggednessindex	Ruggedness index	Raster terrain analysis			
+native	native:savefeatures	Save vector features to file	Vector general			
+native	native:savelog	Save log to file	Modeler tools	yes		
+native	native:saveselectedfeatures	Extract selected features	Vector general			
+native	native:segmentizebymaxangle	Segmentize by maximum angle	Vector geometry			yes
+native	native:segmentizebymaxdistance	Segmentize by maximum distance	Vector geometry			yes
+native	native:selectbyattribute	Select by attribute	Vector selection			
+native	native:selectbyexpression	Select by expression	Vector selection		yes	
+native	native:selectbylocation	Select by location	Vector selection			
+native	native:selectwithindistance	Select within distance	Vector selection			yes
+native	native:serviceareafromlayer	Service area (from layer)	Network analysis			yes
+native	native:serviceareafrompoint	Service area (from point)	Network analysis			
+native	native:setlayerencoding	Set layer encoding	Vector general			
+native	native:setlayermetadata	Set layer metadata	Metadata tools			
+native	native:setlayerstyle	Set layer style	Cartography			
+native	native:setmetadatafields	Set metadata fields	Metadata tools			
+native	native:setmfromraster	Set M value from raster	Vector geometry			yes
+native	native:setmvalue	Set M value	Vector geometry			yes
+native	native:setprojectvariable	Set project variable	Modeler tools	yes		
+native	native:setzfromraster	Drape (set Z value from raster)	Vector geometry			yes
+native	native:setzvalue	Set Z value	Vector geometry			yes
+native	native:shortestline	Shortest line between features	Vector analysis			
+native	native:shortestpathlayertopoint	Shortest path (layer to point)	Network analysis			
+native	native:shortestpathpointtolayer	Shortest path (point to layer)	Network analysis			
+native	native:shortestpathpointtopoint	Shortest path (point to point)	Network analysis			
+native	native:shpencodinginfo	Extract Shapefile encoding	Vector general			
+native	native:simplifygeometries	Simplify	Vector geometry			yes
+native	native:singlesidedbuffer	Single sided buffer	Vector geometry			yes
+native	native:slope	Slope	Raster terrain analysis			
+native	native:smoothgeometry	Smooth	Vector geometry			yes
+native	native:snapgeometries	Snap geometries to layer	Vector geometry			
+native	native:snappointstogrid	Snap points to grid	Vector geometry			yes
+native	native:spatialiteexecutesql	SpatiaLite execute SQL	Database			
+native	native:spatialiteexecutesqlregistered	SpatiaLite execute SQL (registered DB)	Database			
+native	native:splitfeaturesbycharacter	Split features by character	Vector general			
+native	native:splitlinesbylength	Split lines by maximum length	Vector geometry			yes
+native	native:splitvectorlayer	Split vector layer	Vector general			
+native	native:splitwithlines	Split with lines	Vector overlay			
+native	native:statisticsbycategories	Statistics by categories	Vector analysis			
+native	native:stdbscanclustering	ST-DBSCAN clustering	Vector analysis			
+native	native:strahlerorderfromdem	Strahler order from DEM	Raster terrain analysis			
+native	native:strahlerorderfromflowdirection	Strahler order from DEM and flow direction	Raster terrain analysis			
+native	native:stringconcatenation	String concatenation	Modeler tools	yes		
+native	native:stylefromproject	Create style database from project	Cartography			
+native	native:subdivide	Subdivide	Vector geometry			yes
+native	native:sumlinelengths	Sum line lengths	Vector analysis			
+native	native:surfacetopolygon	Surface to polygon	Mesh			
+native	native:swapxy	Swap X and Y coordinates	Vector geometry			
+native	native:symmetricaldifference	Symmetrical difference	Vector overlay			
+native	native:taperedbuffer	Tapered buffers	Vector geometry			yes
+native	native:texttofloat	Text to float	Vector table			
+native	native:tightconcavehullofpolygons	Fill gaps between polygons	Vector geometry			
+native	native:tilesxyzdirectory	Generate XYZ tiles (Directory)	Raster tools			
+native	native:tilesxyzgpkg	Generate XYZ tiles (GeoPackage)	Raster tools			
+native	native:tilesxyzmbtiles	Generate XYZ tiles (MBTiles)	Raster tools			
+native	native:tininterpolation	TIN interpolation	Interpolation			
+native	native:tinmeshcreation	TIN Mesh Creation	Mesh			
+native	native:totalcurvature	Total curvature	Raster terrain analysis			
+native	native:transect	Transect	Vector geometry			yes
+native	native:transectfixeddistance	Transect (fixed distance)	Vector geometry			yes
+native	native:transferannotationsfrommain	Transfer annotations from main layer	Cartography			
+native	native:translategeometry	Translate	Vector geometry			yes
+native	native:truncatetable	Truncate table	Vector general			
+native	native:union	Union	Vector overlay			
+native	native:updatelayermetadata	Update layer metadata	Metadata tools			
+native	native:uploadgpsdata	Upload GPS data to device	GPS			
+native	native:upslopeareafromlayer	Upslope area (from layer)	Raster terrain analysis			
+native	native:upslopeareafrompoint	Upslope area (from point)	Raster terrain analysis			
+native	native:validatenetwork	Validate network	Network analysis			
+native	native:virtualrastercalc	Raster calculator (virtual)	Raster analysis	yes	yes	
+native	native:voronoipolygons	Voronoi polygons	Vector geometry			
+native	native:wedgebuffers	Create wedge buffers	Vector geometry			yes
+native	native:writevectortiles_mbtiles	Write Vector Tiles (MBTiles)	Vector tiles			
+native	native:writevectortiles_xyz	Write Vector Tiles (XYZ)	Vector tiles			
+native	native:zonalhistogram	Zonal histogram	Raster analysis			
+native	native:zonalminmaxpoint	Zonal minimum/maximum point	Raster analysis			
+native	native:zonalstatistics	Zonal statistics (in place)	Raster analysis	yes		
+native	native:zonalstatisticsfb	Zonal statistics	Raster analysis			
+pdal	pdal:assignprojection	Assign projection	Point cloud data management			
+pdal	pdal:boundary	Boundary	Point cloud extraction		yes	
+pdal	pdal:classifyground	Classify ground points	Point cloud data management			
+pdal	pdal:clip	Clip point cloud	Point cloud data management		yes	
+pdal	pdal:compare	Compare point clouds	Point cloud data management		yes	
+pdal	pdal:convertformat	Convert point cloud format	Point cloud conversion			
+pdal	pdal:createcopc	Create COPC	Point cloud data management			
+pdal	pdal:density	Point cloud density	Point cloud extraction		yes	
+pdal	pdal:exportraster	Export point cloud to raster	Point cloud conversion		yes	
+pdal	pdal:exportrastertin	Export point cloud to raster (using triangulation)	Point cloud conversion		yes	
+pdal	pdal:exportvector	Export point cloud to vector	Point cloud conversion		yes	
+pdal	pdal:filter	Filter point cloud	Point cloud extraction		yes	
+pdal	pdal:filternoiseradius	Filter noise (using radius)	Point cloud data management			
+pdal	pdal:filternoisestatistical	Filter noise	Point cloud data management			
+pdal	pdal:heightabovegroundbynearestneighbor	Height above ground	Point cloud data management			
+pdal	pdal:heightabovegroundtriangulation	Height above ground (using triangulation)	Point cloud data management			
+pdal	pdal:info	Point cloud information	Point cloud data management			
+pdal	pdal:merge	Merge point cloud	Point cloud data management		yes	
+pdal	pdal:reproject	Reproject point cloud	Point cloud data management			
+pdal	pdal:thinbydecimate	Thin (by skipping points)	Point cloud data management		yes	
+pdal	pdal:thinbyradius	Thin (by sampling radius)	Point cloud data management		yes	
+pdal	pdal:tile	Create tiles from point cloud	Point cloud data management			
+pdal	pdal:transformpointcloud	Transform point cloud	Point cloud data management			
+pdal	pdal:virtualpointcloud	Build virtual point cloud (VPC)	Point cloud data management			
+qgis	qgis:advancedpythonfieldcalculator	Advanced Python field calculator	Vector table			
+qgis	qgis:barplot	Bar plot	Plots			
+qgis	qgis:boxplot	Box plot	Plots			
+qgis	qgis:distancetonearesthublinetohub	Distance to nearest hub (line to hub)	Vector analysis	yes		
+qgis	qgis:distancetonearesthubpoints	Distance to nearest hub (points)	Vector analysis	yes		
+qgis	qgis:eliminateselectedpolygons	Eliminate selected polygons	Vector geometry			
+qgis	qgis:generatepointspixelcentroidsalongline	Generate points (pixel centroids) along line	Vector creation			
+qgis	qgis:knearestconcavehull	Concave hull (k-nearest neighbor)	Vector geometry	yes		
+qgis	qgis:linestopolygons	Lines to polygons	Vector geometry			
+qgis	qgis:meanandstandarddeviationplot	Mean and standard deviation plot	Plots			
+qgis	qgis:pointsdisplacement	Points displacement	Vector geometry			
+qgis	qgis:polarplot	Polar plot	Plots			
+qgis	qgis:randompointsalongline	Random points along line	Vector creation			
+qgis	qgis:randompointsinlayerbounds	Random points in layer bounds	Vector creation			
+qgis	qgis:randompointsinsidepolygons	Random points inside polygons	Vector creation		yes	yes
+qgis	qgis:rastercalculator	Raster calculator	Raster analysis	yes		
+qgis	qgis:rasterlayerhistogram	Raster layer histogram	Plots			
+qgis	qgis:rectanglesovalsdiamondsvariable	Rectangles, ovals, diamonds (variable)	Vector geometry	yes		
+qgis	qgis:regularpoints	Regular points	Vector creation			
+qgis	qgis:scatter3dplot	Vector layer scatterplot 3D	Plots			
+qgis	qgis:setstyleforrasterlayer	Set style for raster layer	Raster tools	yes		
+qgis	qgis:setstyleforvectorlayer	Set style for vector layer	Vector general	yes		
+qgis	qgis:topologicalcoloring	Topological coloring	Cartography			
+qgis	qgis:variabledistancebuffer	Variable distance buffer	Vector geometry	yes		
+qgis	qgis:vectorlayerhistogram	Vector layer histogram	Plots			
+qgis	qgis:vectorlayerscatterplot	Vector layer scatterplot	Plots		yes	

@@ -1,0 +1,330 @@
+---
+title: "Bab 17: Ketika menjadi lambat"
+glance:
+  build: "pengukuran waktu rantai harian, langkah demi langkah dan di dalam langkah fire season, pada tiga ukuran hingga kelima provinsi Kalimantan selama setahun penuh; setiap percepatan dicoba pada langkah yang menjadi sasarannya, beserta pengaruhnya pada hasil; dan perbaikan skrip fire season untuk kejadian yang garis luarnya berupa garis, yang diperiksa tidak mengubah hal lain"
+  needs: "rantai Bab 14 dan skrip Bab 13"
+  time: "sekitar 120 menit"
+  level: "lanjut"
+translated-from: 17e784182830
+---
+
+# Bab 17: Ketika menjadi lambat
+
+Rantai Bab 14 membuat buletin dalam sekitar dua menit. Itu tidak lambat. Tetapi musim bertambah panjang setiap hari
+rantai itu berjalan, dan cepat atau lambat seseorang akan meminta buletin yang sama untuk seluruh Kalimantan. Sebelum
+mempercepat apa pun, cari tahu ke mana waktunya pergi. Langkah yang Anda tebak jarang merupakan langkah yang penting,
+dan percepatan pada langkah yang salah hanya membuat rantai lebih sulit dibaca.
+
+Bab ini mengukur waktu lebih dulu dan mengubah kemudian, dan setiap perubahan harus lolos satu uji selain kecepatan:
+hasilnya tidak boleh berubah. Sebagian di antaranya tidak lolos. Dan input terbesar memunculkan sesuatu yang sama
+sekali bukan soal kecepatan.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- membedakan biaya memulai QGIS dari biaya pekerjaannya, berdasarkan log rantai itu sendiri;
+- mengukur waktu bagian-bagian sebuah langkah Processing dari Python, dan memperbesar input untuk melihat bagian mana
+  yang tumbuh paling cepat;
+- mencoba percepatan pada langkah yang menjadi sasarannya, dan memeriksa bahwa hasilnya sama;
+- menyebutkan kapan filter saat dimuat, indeks atribut, indeks spasial, poligon yang lebih sederhana, atau format file
+  lain membantu, dan kapan tidak;
+- memperbaiki langkah yang gagal hanya pada data yang lebih besar, tanpa mengubah hasil pada data yang sudah
+  ditanganinya.
+
+Semua waktu dalam bab ini berasal dari satu komputer yang pada saat yang sama juga menjalankan pekerjaan lain;
+anggaplah waktu-waktu itu sebagai perbandingan, bukan janji (ledger L48).
+
+## 1. Ke mana dua menit itu pergi
+
+Log rantai untuk 14 September 2019 memuat waktu setiap langkah (Bab 14). Langkah-langkah yang sama juga dapat
+dijalankan dalam satu proses Python yang memulai QGIS satu kali, seperti yang dilakukan skrip-skrip pemeriksaan
+tutorial ini; langkah fire season lalu menjadi jumlah bagian-bagiannya, yang diukur satu per satu seperti di bagian 2.
+Berdampingan (ledger L44, L48):
+
+| Langkah | Di rantai, masing-masing satu `qgis_process` | Dalam satu proses |
+|---|---|---|
+| fire season | 46,7 detik | 19,9 detik |
+| detections per day | 20,9 detik | 0,36 detik |
+| detections per day and kabupaten | 22,3 detik | 0,54 detik |
+| bulletin | 34,0 detik | 9,3 detik |
+| **keempatnya** | **123,9 detik** | **30,1 detik** |
+
+Selisihnya adalah waktu memulai QGIS. Sebuah `qgis_process run` Statistics by categories pada tabel 75 baris, nyaris
+tanpa pekerjaan, memakan waktu 18,5 dan 19,5 detik, dan sekali 46,3 detik; skrip Python yang hanya memulai QGIS dan
+Processing memakan waktu 17,5 detik (ledger L48). Empat langkah, empat kali memulai: sekitar tiga perempat waktu
+rantai habis untuk memulai.
+
+Jadi satu proses sebagai pengganti empat akan memangkas buletin dari dua menit menjadi setengah menit. Bab 14 sengaja
+memilih empat: setiap langkah memiliki kode keluarnya sendiri, entri log-nya sendiri, dan batas waktunya sendiri.
+Batas waktu itu ada untuk kasus macet di Bab 14, sebuah `qgis_process` yang menulis PDF-nya lalu tidak pernah
+berakhir; bila batas waktu habis, rantai menghentikan langkah itu dan menulis `FAILED`. Dalam satu proses tidak ada
+apa pun di luar langkah yang dapat menghentikannya: langkah yang macet ikut menghentikan seluruh rantai, dan log tidak
+menyatakan apa-apa. Untuk buletin sekali sehari, pertahankan keempat proses itu. Untuk seribu file, mulai QGIS sekali,
+seperti yang dilakukan skrip-skrip pemeriksaan.
+
+## 2. Di dalam langkah fire season, pada tiga ukuran
+
+Langkah fire season adalah langkah yang berisi pekerjaan sungguhan. Bagian-bagiannya dapat dijalankan satu per satu
+dari Python, masing-masing diukur waktunya, dengan input yang diberikan skrip kepadanya. Tiga ukuran (ledger L48):
+
+- **A**: Kalimantan Tengah, 1 Juli sampai 14 September 2019, hari yang dijalankan rantai: 92.235 deteksi, 1.415
+  kejadian;
+- **B**: Kalimantan Tengah, Juli sampai November, Bab 13: 181.386 deteksi, 3.003 kejadian;
+- **C**: kelima provinsi Kalimantan, sepanjang 2019 (layer `provinsi` dari batas wilayah, `"provinsi" LIKE
+  'Kalimantan%'`): 347.879 deteksi, 7.952 kejadian.
+
+| Bagian | A | B | C |
+|---|---|---|---|
+| Extract by expression, musim, dua layer | 5,65 detik | 10,18 detik | 10,63 detik |
+| Merge vector layers | 2,54 detik | 4,59 detik | 4,84 detik |
+| Extract by location, area | 1,27 detik | 2,39 detik | 2,86 detik |
+| ST-DBSCAN | 1,62 detik | 3,20 detik | 5,47 detik |
+| **Aggregate**, tabel kejadian | **6,53 detik (33%)** | **14,29 detik (37%)** | **33,46 detik (51%)** |
+| Sample raster values, gambut | 0,87 detik | 1,73 detik | 3,33 detik |
+| selebihnya | 1,43 detik | 2,73 detik | 5,15 detik |
+| **semuanya** | **19,9 detik** | **39,1 detik** | **65,8 detik** |
+
+Dua hal menonjol. Dua baris pertama mengikuti jumlah deteksi yang dipertahankannya: B dan C mempertahankan jumlah yang
+hampir sama dari kedua layer, 344.214 dan 357.935, dan memakan waktu yang hampir sama. Dan **Aggregate** tumbuh lebih
+cepat daripada datanya: dari A ke C, jumlah deteksi naik 3,8 kali dan waktu Aggregate 5,1 kali. Pada ukuran
+Kalimantan, Aggregate adalah separuh langkah itu.
+
+Bagian yang memiliki peringatan, **Extract by location**, memakan 4 sampai 6% waktunya. Peringatannya, "No spatial
+index exists for input layer, performance will be severely degraded", muncul pada setiap ukuran. Bagian 4 mengujinya.
+
+## 3. Membaca lebih sedikit
+
+Filter musim membaca setiap deteksi tahun itu dan mempertahankan deteksi yang berada dalam rentang tanggalnya. Ada dua
+cara untuk membaca lebih sedikit. Yang pertama adalah **filter saat dimuat**, yaitu filter provider yang diatur dengan
+**Filter…** pada layer seperti di Bab 2 (`"date_wib" >= '2019-07-01' AND "date_wib" <= '2019-11-30'`), yang diterapkan
+GeoPackage sebelum QGIS melihat satu baris pun. Yang kedua adalah **indeks atribut** pada `date_wib`, yang ditambahkan
+ke GeoPackage oleh **Vector general > Create attribute index** dalam seperempat detik (ledger L48). Pada
+`hotspots_snpp`, 180.850 baris:
+
+| Pembacaan | Extract by expression | Filter saat dimuat |
+|---|---|---|
+| Juli sampai November, 173.629 baris, tanpa indeks | 6,15 detik | 5,47 detik |
+| Juli sampai November, dengan indeks | 6,19 detik | 5,45 detik |
+| 14 September, 8.976 baris, tanpa indeks | 0,38 detik | 0,36 detik |
+| 14 September, dengan indeks | 0,34 detik | 0,33 detik |
+
+Ledger L48. Musim ini mempertahankan 96% baris, sehingga hanya sedikit yang dapat dilewati, dan baik filter maupun
+indeks tidak banyak membantu. Bahkan untuk satu hari, 5% baris, indeks hanya menghemat beberapa perseratus detik. Pada
+tabel sebesar ini, indeks tidak sepadan dengan satu langkah tambahan di rantai, dan rantai dibiarkan apa adanya.
+
+## 4. Indeks spasial yang diminta peringatan itu
+
+**Vector general > Create spatial index** pada deteksi gabungan ukuran C, lalu Extract by location lagi (ledger L48):
+
+| | Waktu | Deteksi yang dipertahankan |
+|---|---|---|
+| seperti di skrip, tanpa indeks, dengan peringatan | 2,69 detik | 347.879 |
+| Create spatial index | 5,59 detik | |
+| lalu Extract by location, tanpa peringatan | 3,22 detik | 347.879 |
+
+Peringatan itu benar bahwa tidak ada indeks, dan indeks menghilangkan peringatan itu. Tetapi membangun indeks memakan
+waktu dua kali lebih lama daripada langkah yang menjadi sasarannya, dan langkah itu tidak menjadi lebih cepat dengan
+indeks. Sebuah peringatan menyatakan apa yang mungkin lambat, bukan apa yang memang lambat. Ukur dulu sebelum
+menindaklanjutinya.
+
+## 5. Poligon yang lebih sederhana
+
+Area diuji terhadap setiap deteksi: 15.809 verteks untuk kelima provinsi, 28.588 untuk ke-14 kabupaten (ledger L48).
+Lebih sedikit verteks seharusnya berarti lebih sedikit pekerjaan. Ada dua cara untuk mendapatkannya.
+
+**Vector coverage > Simplify coverage** menyederhanakan poligon-poligon yang berbagi batas sebagai satu cakupan
+(coverage), sehingga poligon yang bertetangga tetap bertetangga, tanpa celah dan tanpa tumpang tindih di antaranya.
+Toleransinya dalam satuan layer, di sini derajat; 0,0009° kira-kira 100 m. Pada kelima provinsi (ledger L48):
+
+| Toleransi | Verteks | Extract by location | Deteksi yang dipertahankan | Hilang | Bertambah |
+|---|---|---|---|---|---|
+| tidak ada | 15.809 | 2,69 detik | 347.879 | | |
+| sekitar 100 m | 15.686 | 3,20 detik | 347.879 | 0 | 0 |
+| sekitar 1.000 m | 8.115 | 3,22 detik | 347.774 | 118 | 13 |
+
+Pada 100 m batasnya hampir tidak berubah, begitu pula hasilnya. Pada 1.000 m separuh verteks hilang, 131 deteksi
+berpindah ke sisi lain batas, dan langkahnya tidak lebih cepat. Di sini penyederhanaan sudah mengubah jawaban sebelum
+menghemat waktu sedikit pun.
+
+Hal yang sama pada kabupaten, dengan **Join attributes by location** seperti yang dipakai Bab 2 dan 3 (**are within**,
+**first matching feature only**), pada 91.256 deteksi S-NPP Juli sampai November (ledger L48):
+
+| Kabupaten | Verteks | Join type | Waktu | Deteksi di kabupaten yang berbeda dari Bab 3 |
+|---|---|---|---|---|
+| apa adanya | 28.588 | first matching feature only | 1,05 detik | 0 |
+| apa adanya | 28.588 | largest overlap | 220,60 detik | 0 |
+| disederhanakan, sekitar 100 m | 11.148 | first matching feature only | 0,98 detik | 2 |
+| disederhanakan, sekitar 1.000 m | 2.226 | first matching feature only | 0,96 detik | 63, 8 di antaranya tidak di kabupaten mana pun |
+
+Join ini sudah cepat, dan kabupaten yang lebih sederhana menghemat sepersepuluh detik sambil memindahkan deteksi dari
+satu kabupaten ke kabupaten lain. Baris yang penting adalah baris kedua: join yang sama dengan **Join type** "Take
+attributes of the feature with largest overlap only" dua ratus kali lebih lambat, untuk jawaban yang sama. Titik tidak
+memiliki luas yang dapat bertumpang tindih, sehingga untuk titik pengaturan itu menambah waktu dan tidak mengubah apa
+pun. Yang perlu diperiksa adalah join type, bukan jumlah verteks.
+
+**Vector geometry > Subdivide** memotong setiap poligon menjadi bagian-bagian yang masing-masing memiliki paling
+banyak sejumlah verteks tertentu. Bantuannya menyebutkan alasannya: bagian-bagian seperti itu "are better able to be
+spatially indexed and faster to perform further operations such as intersects on". Dengan 256 verteks, kelima provinsi
+menjadi lima fitur multipart, dan **Vector geometry > Multipart to singleparts** menjadikannya 880 potongan dengan
+paling banyak 245 verteks, yang meliputi tepat luas provinsi-provinsi itu (ledger L48). Terhadap deteksi ukuran C:
+
+| Area | Tanpa indeks spasial pada deteksi | Dengan indeks | Deteksi yang dipertahankan |
+|---|---|---|---|
+| 5 provinsi | 2,85 detik | 3,20 detik | 347.879 |
+| 5 fitur hasil Subdivide | 2,80 detik | | 347.876 |
+| 880 potongan | 64,81 detik | 2,92 detik | 347.877 |
+
+Tanpa indeks spasial pada deteksi, ke-880 potongan memakan waktu 23 kali lebih lama daripada kelima provinsi. Dengan
+indeks, potongan-potongan itu sama cepatnya dengan provinsi, tidak lebih cepat. Dan dua atau tiga deteksi di dalam
+provinsi tidak lagi dipertahankan; jaraknya antara 2 dan 50 m dari tepi sebuah potongan (ledger L48). Bantuannya
+memperingatkan bahwa "The returned geometry parts may not be valid"; apakah itu penyebabnya di sini tidak dipastikan.
+Dengan 15.809 verteks, provinsi-provinsi itu tidak cukup rumit untuk membuat Subdivide sepadan, dan Subdivide mengubah
+jawabannya.
+
+## 6. Format file
+
+`hotspots_snpp` disimpan dengan tiga cara, setiap barisnya (ledger L48):
+
+| Format | Penulisan | Ukuran | Membuka dan membaca setiap baris | `date_wib` terbaca kembali sebagai |
+|---|---|---|---|---|
+| GeoPackage | 9,6 detik | 46,2 MB | 5,9 detik | Date |
+| FlatGeobuf | 11,1 detik | 65,6 MB | 10,1 sampai 10,5 detik | DateTime |
+| CSV, dengan X dan Y | 54,9 detik | 33,7 MB | 3,8 detik, 1,6 detik di antaranya untuk membuka | date, dideteksi saat dibuka |
+
+Membaca di sini berarti membuka file dan membaca setiap baris, masing-masing dua kali (ledger L48). CSV paling cepat
+dibaca, meskipun 1,6 detik dari waktu itu dipakai untuk membuka file dengan **Detect field types** aktif, dan
+menulisnya memakan waktu hampir enam kali lebih lama daripada GeoPackage. CSV tidak memiliki indeks spasial dan tidak
+menyimpan tipe: `date_wib` adalah tebakan, yang dibuat ulang setiap kali file dibuka. FlatGeobuf terbuka dalam waktu
+kurang dari seperseratus detik, tetapi di sini ukurannya paling besar dan paling lambat dibaca, dan `date_wib` kembali
+sebagai tanggal dan waktu, sehingga setiap ekspresi yang membandingkannya dengan `to_date('2019-09-14')` harus
+diperiksa lagi. GeoPackage Bab 3 tidak paling cepat dalam hal apa pun, dan merupakan satu-satunya dari ketiganya yang
+mempertahankan tipe seperti saat ditulis. GeoPackage tetap dipakai.
+
+## 7. Tempat Aggregate menghabiskan waktunya
+
+Aggregate membuat tabel kejadian: satu baris per kejadian, sembilan nilai. Bagian 2 menunjukkan bahwa waktunya tumbuh
+lebih cepat daripada datanya. Diukur pada deteksi yang termasuk dalam kejadian, dibaca dari GeoPackage (jadi sedikit
+lebih lambat daripada di dalam skrip), dengan kesembilan nilai dan dengan setiap nilai secara tersendiri (ledger L48):
+
+| | B: 160.244 deteksi, 3.003 kejadian | C: 266.692 deteksi, 7.952 kejadian |
+|---|---|---|
+| Aggregate, kesembilan nilai | 19,6 dan 19,7 detik | 36,8 dan 37,2 detik |
+| Aggregate, satu nilai, kesembilannya bergiliran | 8,7 sampai 11,7 detik | 18,3 sampai 24,6 detik |
+| Statistics by categories, jumlah deteksi setiap kejadian | 0,58 detik | 1,00 detik |
+
+Satu nilai saja memakan sekitar separuh waktu kesembilan nilai, sehingga sebagian besar waktu habis untuk
+pengelompokan, bukan untuk nilai-nilainya. Dan waktunya mengikuti jumlah kejadian, bukan jumlah deteksi: di bagian 2,
+Aggregate memakan 4,6, 4,8, dan 4,2 ms per kejadian pada A, B, dan C (6,53 detik untuk 1.415 kejadian, 14,29 detik
+untuk 3.003, 33,46 detik untuk 7.952). **Vector analysis > Statistics by categories** menghitung deteksi setiap
+kejadian 15 sampai 19 kali lebih cepat daripada Aggregate menghitungnya, tetapi alat itu memberi statistik satu field
+pada satu waktu, sehingga sembilan nilai berarti beberapa kali proses dan join. Pada hari yang dijalankan rantai,
+tabel kejadian memakan waktu kurang dari 7 detik, dan skrip dibiarkan apa adanya. Untuk Kalimantan, tahun demi tahun,
+inilah langkah yang pertama kali perlu ditulis ulang.
+
+## 8. Lebih besar bukan hanya lebih lambat
+
+Proses pertama ukuran C tidak selesai. Langkah fire season berhenti di convex hull dengan:
+
+```
+Could not add feature with geometry type LineString to layer of type Polygon
+```
+
+Satu kejadian dari 7.952, nomor 2150 di Kalimantan Barat, memiliki dua deteksi, dari satu lintasan NOAA-20 pada 14
+September 2019, yang berjarak 570 m (ledger L48). Convex hull dua titik adalah sebuah garis, dan layer poligon tidak
+dapat menampung garis, sehingga langkah itu gagal, dan rantai ikut gagal bersamanya. Musim Bab 13 tidak memiliki
+kejadian seperti itu, sehingga tidak ada bagian Bab 12 sampai 15 yang menjumpainya. Hal ini dapat menghentikan rantai
+pada hari mana pun yang musimnya memuat kejadian seperti itu.
+
+![Kejadian 2150, dua deteksi yang berjarak 570 m, di samping kejadian 1521, yang memuat tiga deteksi tetangganya.](images/17-event2150.png){fig-alt="Jendela QGIS pada skala 1:8.012 dalam EPSG:9489, dengan layer detections, fire events, dan provinsi. Kejadian 1521, berlabel 7 detections, adalah poligon oranye bersisi lima dengan lebar sekitar satu kilometer, dengan deteksi ungu di setiap sudutnya, satu lagi di tepi kanan atasnya, dan satu di dalamnya. Tepat di atas sudut puncaknya, kejadian 2150, berlabel 2 detections, berupa garis tipis di antara dua deteksi ungu yang berjarak sekitar 570 m; deteksi yang kiri dekat dengan sudut puncak kejadian 1521."}
+
+Bagaimana sebuah kejadian bisa memiliki dua deteksi bila ukuran klaster minimumnya lima? Salah satu dari kedua
+deteksinya memiliki lima deteksi dalam jarak 750 m dan 48 jam, termasuk dirinya sendiri, sehingga deteksi itu memulai
+sebuah kejadian. Tiga dari kelima deteksi itu termasuk dalam kejadian 1521 (ledger L48), dan sebuah deteksi hanya
+dapat berada dalam satu kejadian, sehingga 2150 tinggal memiliki dua. Sebuah kejadian dapat berakhir dengan deteksi
+yang lebih sedikit daripada minimum bila tetangga-tetangganya berada di kejadian lain. Kalimantan Tengah memiliki 13
+kejadian seperti itu dalam musim Bab 13, yang terkecil dengan tiga deteksi (ledger L48): tiga titik yang tidak
+terletak pada satu garis tetap membentuk poligon.
+
+**Perbaikannya** adalah satu langkah sebelum convex hull, **Vector geometry > Geometry by expression**, dengan
+**Output geometry type** Polygon dan ekspresi
+
+```
+with_variable('h', convex_hull($geometry),
+  if(geometry_type(@h) = 'Polygon', @h, buffer(@h, 1)))
+```
+
+Setiap kejadian yang hull-nya berupa poligon mempertahankan hull itu; kejadian yang hull-nya berupa garis atau titik
+mendapat poligon 1 m di sekelilingnya. **Convex hull** lalu berjalan seperti sebelumnya dan menambahkan `area` dan
+`perimeter`.
+
+![Geometry by expression pada tabel kejadian: keluarannya poligon, yaitu hull setiap kejadian, atau 1 m di sekelilingnya bila hull-nya berupa garis.](images/17-hull.png){fig-alt="Dialog Geometry by expression. Input layer: Aggregated [EPSG:9489], sebuah layer titik. Output geometry type: Polygon. Output geometry has z dimension dan Output geometry has m values tidak dicentang. Geometry expression, dengan awalnya terlihat: with_variable('h', convex_hull($geometry), if. Di bawah Outputs, Modified geometry: Create temporary layer, dengan Open output file after running algorithm dicentang. Di kanan, bantuan: algoritme ini memperbarui geometri yang ada, atau membuat geometri baru, untuk fitur input dengan sebuah ekspresi QGIS."}
+
+`qgis/fire_season_script.py` kini memiliki langkah ini. Model-model Bab 12 menjalankan Convex hull yang sama pada
+tabel yang sama, di dalam model `fire_events`, dan model-model itu juga berhenti, satu langkah kemudian. `fire_season`
+pada ukuran C berhenti setelah 78,6 detik dengan (ledger L50):
+
+```
+Error encountered while running Join the share to the events: Could not write feature into OUTPUT: Could not add feature with geometry type LineString to layer of type Polygon
+```
+
+Pesan itu menyebut join, bukan hull. Di dalam model, langkah hull selesai: garis luarnya diteruskan ke langkah-langkah
+berikutnya sebagai layer sementara, dan layer itu menerima garis tersebut. Join menyalin garis-garis luar itu ke
+output-nya sendiri, sebuah layer poligon, dan di situlah garis itu ditolak. Bila sebuah model berhenti pada langkah
+yang tidak membuat geometri, periksa langkah-langkah sebelumnya.
+
+Langkah yang sama memperbaiki model. Buka `fire_events` di Model Designer dan tambahkan **Geometry by expression** di
+antara `One row per event` (Aggregate) dan `Outline of each event` (Convex hull), dengan pengaturan di atas dan
+deskripsi `A polygon for every event`. Di dialog `Outline of each event`, atur **Input layer** ke output langkah baru
+itu. Simpan. `fire_season` memakai `fire_events` lewat namanya (Bab 12), sehingga tidak perlu diubah.
+`qgis/model_ch12.py` membangun model dalam ini dengan cara tersebut.
+
+![fire_events dengan langkah baru: hull kini mengambil input-nya dari A polygon for every event.](images/17-model.png){fig-alt="Model Designer dengan model fire_events. Model Properties di kiri: Name fire_events, Group fire_season. Di kanvas, empat input kuning berjajar: Detections, Distance m, Time window, dan Minimum cluster size, semuanya terhubung ke langkah ST-DBSCAN clustering. Di bawahnya, dalam satu kolom yang dihubungkan garis merah tua, langkah-langkah Detections in an event, One row per event, A polygon for every event, dan Outline of each event. Dua output hijau: Clustered detections dari ST-DBSCAN clustering, dan Fire events dari Outline of each event."}
+
+## 9. Pemeriksaan: skrip yang diperbaiki dibandingkan dengan Bab 13
+
+Perbaikan yang mengubah hasil di tempat yang sebelumnya tidak bermasalah adalah bug baru. Skrip dengan langkah baru,
+pada input Bab 13, dibandingkan dengan output Bab 13, baris demi baris (ledger L48):
+
+| Output | Bab 13 | Dengan perbaikan | Identik, field demi field |
+|---|---|---|---|
+| `fire_events` | 3.003 | 3.003 | ya; garis luar sama sampai 3 desimal, 3.003 dari 3.003 |
+| `events_on_peat` | 1.098 | 1.098 | ya |
+| `events_off_peat` | 1.905 | 1.905 | ya |
+| `detections_with_peat` | 181.386 | 181.386 | ya |
+
+Prosesnya memakan waktu 44,0 detik. Langkah baru tidak mengubah garis luar mana pun yang hull-nya sudah berupa
+poligon, sehingga tidak ada hal lain yang berubah.
+
+Pada ukuran C, skrip kini berjalan sampai selesai, dalam 70,7 detik: 7.952 kejadian kebakaran dari 347.879 deteksi,
+dengan 2.094 kejadian di gambut dan 5.858 di luar gambut, dan kejadian 2150 memiliki garis luar seluas 1.143,4 m²,
+berupa jalur selebar 2 m di sekeliling kedua deteksinya (ledger L48).
+
+`fire_season` dengan `fire_events` yang diperbaiki memberi empat output yang sama, baris demi baris dan garis luar demi
+garis luar: dibandingkan dengan Bab 13 dalam 48,5 detik, dan dibandingkan dengan skrip yang diperbaiki pada ukuran C
+dalam 94,3 detik (ledger L50).
+
+## Checkpoint
+
+Anda siap untuk Bab 18 bila semua hal ini benar:
+
+1. Anda dapat menyebutkan, dari log rantai, berapa banyak waktunya yang habis untuk memulai QGIS.
+2. Anda dapat menyebutkan bagian langkah fire season yang tumbuh paling cepat seiring bertambahnya data.
+3. `fire_season_script.py` dan model `fire_events` memiliki langkah Geometry by expression sebelum Convex hull.
+4. Skrip dengan perbaikan memberi 3.003 kejadian Bab 13, baris demi baris.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| "Could not add feature with geometry type LineString to layer of type Polygon" pada convex hull | kejadian yang deteksinya terletak pada satu garis | langkah Geometry by expression di bagian 8 |
+| Sebuah model berhenti pada `Join the share to the events` dengan pesan yang sama | garis itu berasal dari hull `fire_events`, satu langkah sebelumnya | langkah yang sama, di `fire_events` |
+| Sebuah kejadian memiliki deteksi lebih sedikit daripada ukuran klaster minimum | tetangga-tetangganya berada di kejadian lain | tidak perlu apa-apa: sebuah deteksi hanya berada dalam satu kejadian |
+| "No spatial index exists for input layer" | deteksi gabungan adalah layer sementara tanpa indeks | ukur dulu; di sini indeks memakan waktu lebih banyak daripada yang dihematnya |
+| Join attributes by location memakan waktu beberapa menit | **Join type** adalah "largest overlap" | **first matching feature only** untuk titik: jawaban yang sama, 200 kali lebih cepat di sini |
+| Filter atau indeks atribut tidak membuat perbedaan | filter mempertahankan sebagian besar baris | biarkan rantai apa adanya; ukur waktu sebuah perubahan sebelum menambahkannya |
+| Tanggal kembali sebagai tanggal dan waktu | layer disimpan sebagai FlatGeobuf | GeoPackage, yang membaca kembali `date_wib` sebagai Date |
+| Waktu berbeda dari proses ke proses | program lain di komputer | ukur dua kali; bandingkan proporsinya |
+
+## Selanjutnya
+
+Bab 18 mundur selangkah dari rantai: musim diukur dengan tiga cara, yang disandingkan satu sama lain, dan apa yang
+tidak dapat dikatakan buletin.

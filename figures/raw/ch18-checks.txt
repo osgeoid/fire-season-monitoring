@@ -1,0 +1,2 @@
+STATISTICS options: [['Count', 'Sum', 'Mean', 'Median', 'St dev', 'Minimum', 'Maximum', 'Range', 'Minority', 'Majority', 'Variety', 'Variance']]
+18-zonal: 'Dialog'; province 1 feature, crs EPSG:4326; raster crs EPSG:32749; labels ['Zonal Statistics', 'Input layer', 'Raster layer', 'Raster band', 'Output column prefix', 'Statistics to calculate']

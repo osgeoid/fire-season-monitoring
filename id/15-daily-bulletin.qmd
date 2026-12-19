@@ -1,0 +1,296 @@
+---
+title: "Bab 15: Buletin harian"
+glance:
+  build: "layout A4, `Daily bulletin`, yang mengisi dirinya sendiri dari file-file hari itu: peta deteksi hari itu dan kejadian yang menyala, hari itu dalam angka, tabel kabupaten, dua grafik, dan kejadian-kejadian terbesar; sebuah atlas dengan satu halaman per hari, yang diekspor ke PDF oleh rantai Bab 14 dan diperiksa terhadap angka hasil hitungan manual"
+  needs: "rantai Bab 14, yang dijalankan untuk 14 September 2019"
+  time: "sekitar 150 menit"
+  level: "lanjut"
+translated-from: 921c2753f4c7
+---
+
+# Bab 15: Buletin harian
+
+Rantai Bab 14 meninggalkan enam file di `today/` setiap pagi. Tidak ada yang membaca GeoPackage sambil sarapan. Yang
+diteruskan oleh kantor penanganan kebakaran adalah sebuah halaman: peta tempat kebakaran terjadi, beberapa angka yang
+menyatakan seberapa parah hari itu, dan perbandingan hari itu dengan hari-hari sebelumnya. Gagasan bab ini adalah
+**dasbor yang tidak bergerak**: layout dirancang sekali secara manual, dan setiap kotak di dalamnya diisi dari data
+hari itu, sehingga layout yang sama memberi halaman baru setiap hari tanpa ada orang di depan keyboard.
+
+Halamannya A4, potret. Peta mengisi separuh atas. Separuh bawah memuat teks, dua tabel, dan dua grafik.
+
+![Buletin 14 September 2019, diekspor oleh rantai tanpa ada orang di depan keyboard.](images/15-bulletin.png){fig-alt="Halaman A4 berjudul Fire bulletin, Kalimantan Tengah, Saturday 14 September 2019: VIIRS detections (S-NPP and NOAA-20, 375 m) and the fire events they form since 1 July. Peta provinsi, dengan provinsi-provinsi tetangga berwarna abu-abu dan gambut berwarna krem, memperlihatkan ribuan deteksi merah pada hari itu, paling rapat di selatan di atas gambut di Pulang Pisau, Kapuas, Kotawaringin Timur, dan Katingan, dengan deteksi abu-abu dari enam hari sebelumnya. Legenda di kiri atas dan skala batang 0, 50, dan 100 km. Di bawahnya: The day in numbers, 11.910 deteksi, 6.057 di antaranya di gambut (51%), terbanyak di Pulang Pisau, 381 kejadian kebakaran yang menyala pada hari itu; sejak 1 Juli 92.235 deteksi dalam 1.415 kejadian kebakaran, 483 di antaranya sebagian besar di gambut, hari tersibuk 14 September. Tabel lima kabupaten dengan deteksi terbanyak: Pulang Pisau 3.187 dan 64% di gambut, Kapuas 2.683 dan 44%, Kotawaringin Timur 1.872 dan 54%, Kota Palangkaraya 1.520 dan 48%, Katingan 955 dan 30%. Grafik batang dua minggu terakhir, batang cokelat untuk di gambut dan abu-abu untuk di luar gambut, naik sampai sekitar 6.000 masing-masing pada 14 September. Grafik batang merah deteksi per hari sejak 1 Juli, dihitung mundur dari hari itu, rendah sepanjang Juli dan Agustus lalu naik tajam pada September sampai 11.910. Tabel empat kejadian kebakaran terbesar yang menyala pada hari itu: 1148 Pulang Pisau sejak 27 Agustus, 19 hari, 4.925 deteksi, yes; 381 Kapuas, 26 Agustus, 19, 4.728, no; 22 Kotawaringin Barat, 27 Agustus, 19, 3.109, yes; 154 Kotawaringin Timur, 28 Agustus, 18, 3.009, yes. Footer menyebutkan sumber-sumbernya dan menyatakan bahwa halaman itu dibuat oleh QGIS 4.4.0 tanpa ada orang di depan keyboard."}
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- merangkum deteksi hari itu menjadi tabel yang dapat dibaca sebuah layout;
+- menjadikan layout sebuah atlas dengan satu halaman per hari, di atas tabel tanpa geometri;
+- menulis teks yang angka-angkanya berupa ekspresi pada halaman atlas dan pada layer lain;
+- memfilter layer peta, tabel, dan grafik ke hari halaman itu;
+- membangun grafik batang di layout, dan mengenali dua batasan grafik dalam atlas;
+- mengekspor halaman tanpa pengawasan dengan `native:atlaslayouttopdf`, dan memeriksanya terhadap angka hasil hitungan
+  manual.
+
+## 1. Hari sebagai tabel
+
+Layout membaca layer. Sebelum layout, rantai Bab 14 membuat dua tabel yang dibutuhkannya dari
+`today/detections.gpkg`, yaitu deteksi musim ini dengan `peat_1` (1 di gambut, 0 di luar gambut) dari Bab 7:
+
+- `per_day`: **Statistics by categories** atas `peat_1`, menurut `date_wib`;
+- `per_day_kab`: sama, menurut `date_wib` dan `kabupaten`.
+
+Statistik sebuah field 0/1 layak dibaca dua kali. `count` adalah jumlah deteksi, `sum` jumlah deteksi di gambut, dan
+`mean` porsi di gambut. Untuk 14 September, `per_day` memiliki `count` 11.910, `sum` 6.057, dan `mean` 0,5086. Sampai
+hari itu tabelnya memiliki 75 baris, satu per hari yang memiliki deteksi (ledger L45). Kedua tabel tidak memiliki
+geometri: keduanya hanya tabel, dan hanya itu yang dibutuhkan sebuah atlas.
+
+## 2. Satu halaman per hari: atlas
+
+**Project > New Print Layout…**, beri nama `Daily bulletin`. Klik kanan pada halaman, pilih **Page Properties…**, lalu
+atur halaman ke A4, potret.
+
+Sebuah **atlas** membuat satu halaman per fitur sebuah layer, yaitu **coverage layer** (layer cakupan). Buka
+**Atlas > Atlas Settings**:
+
+- **Generate an atlas**: dicentang;
+- **Coverage layer**: `per_day`;
+- **Page name**: `format_date("date_wib", 'yyyy-MM-dd')`;
+- **Sort by**: `date_wib`;
+- **Output filename expression**: `'bulletin_' || format_date("date_wib", 'yyyy-MM-dd')`.
+
+![Panel Atlas: satu halaman per baris `per_day`.](images/15-atlas.png){fig-alt="Panel Atlas. Generate an atlas dicentang. Configuration: Coverage layer per_day; Only render current feature on coverage layer dan Hidden coverage layer tidak dicentang; Page name format_date(\"date_wib\", 'yyyy-MM-dd'); Filter with tidak dicentang dan kosong; Sort by dicentang, date_wib. Output: Output filename expression 'bulletin_' || format_date(\"date_wib\", 'yyyy-MM-dd'); Single file export when possible dicentang; Image export format png."}
+
+**Atlas > Preview Atlas** mengubah halaman menjadi halaman satu hari, dan toolbar menunjukkan hari yang mana:
+`75: 2019-09-14` adalah yang terakhir dari 75. Kini segala sesuatu di halaman dapat menanyakan hari halaman itu.
+`@atlas_feature` adalah baris `per_day`, dan
+
+```
+attribute(@atlas_feature, 'date_wib')
+```
+
+adalah tanggalnya. Satu ekspresi ini menggerakkan seluruh isi halaman lainnya.
+
+## 3. Peta
+
+**Add Item > Add Map** lalu gambar di atas separuh atas. Peta tidak mengikuti atlas: coverage layer tidak memiliki
+geometri untuk di-zoom, dan buletin menampilkan seluruh provinsi setiap hari. Layer-layerlah yang menentukan rupa hari
+itu, masing-masing dengan simbologi **Rule-based**, satu aturan per baris tabel ini:
+
+| Layer | Aturan | Digambar sebagai |
+|---|---|---|
+| detections | `"date_wib" = attribute(@atlas_feature, 'date_wib')` | titik merah, "detections on the day" |
+| detections | `"date_wib" < attribute(@atlas_feature, 'date_wib') AND "date_wib" >= attribute(@atlas_feature, 'date_wib') - make_interval(days:=6)` | titik abu-abu, "the 6 days before" |
+| fire events | `"last_day" = attribute(@atlas_feature, 'date_wib')` | oranye tembus pandang, "fire events burning on the day" |
+
+Di bawahnya, kabupaten beserta namanya, peta gambut berwarna krem, dan provinsi-provinsi tetangga berwarna abu-abu.
+Sebuah aturan dapat memakai `@atlas_feature` karena peta digambar untuk satu halaman atlas pada satu waktu.
+
+**Add Item > Add Legend** dan **Add Scale Bar** melengkapi peta. Di properti legenda, hentikan pembaruannya mengikuti
+peta, lalu hapus semuanya kecuali deteksi dan kejadian kebakaran: gambut dan batas wilayah disebutkan di footer sebagai
+gantinya.
+
+![Layout di designer, dalam pratinjau atlas pada 14 September 2019.](images/15-designer.png){fig-alt="Jendela Layout designer berjudul Daily bulletin. Toolbar menunjukkan halaman atlas 75: 2019-09-14. Halaman A4 di tengah adalah buletin 14 September 2019 dengan peta, angka-angka, dua tabel, dan dua grafiknya. Di kanan, panel Items mendaftar footer, events_table, table_title, kab_table, chart_days, day_title, chart_peat, peat_title, numbers, Scalebar, dan legend; di bawahnya panel Layout dengan General Settings, Guides and Grid, dan Export Settings."}
+
+## 4. Teks yang berupa data
+
+**Add Item > Add Label**, centang **Render as HTML**, lalu tulis teksnya dengan ekspresi di antara `[%` dan `%]`. Nama
+field yang berdiri sendiri adalah field fitur atlas, yaitu baris hari itu di `per_day`:
+
+```html
+<b>[% format_number("count", 0) %]</b> detections,
+<b>[% format_number("sum", 0) %]</b> of them on peat ([% round("mean" * 100) %]%).
+```
+
+Layer lain dijangkau dengan `aggregate()`, yang difilter ke hari itu. Di dalam filter, `@parent` adalah fitur atlas:
+
+```
+aggregate('fire events', 'count', "event", filter:="last_day" = attribute(@parent, 'date_wib'))
+```
+
+menghitung kejadian yang menyala pada hari itu, dan
+
+```
+array_first(aggregate('per_day_kab', 'array_agg', "kabupaten",
+            filter:="date_wib" = attribute(@parent, 'date_wib'), order_by:=-"count"))
+```
+
+adalah kabupaten dengan deteksi terbanyak: semua kabupaten hari itu dalam sebuah daftar, diurutkan menurut hitungannya
+dari yang terbesar, lalu diambil yang pertama. Kalimat-kalimat lainnya dibangun dengan cara yang sama: musim sejauh ini,
+dengan `<=` di filter sebagai pengganti `=`; kejadian-kejadiannya, dan berapa banyak di antaranya yang berada di gambut;
+serta hari tersibuk sejauh ini, sebagai tanggal pertama `per_day` yang diurutkan menurut hitungan.
+
+![Label HTML "The day in numbers".](images/15-label.png){fig-alt="Item Properties sebuah Label. Main Properties memuat teks HTML: sebuah div dengan Arial 8.5 pt, paragraf The day in numbers dalam huruf tebal, lalu format_number(\"count\", 0) detections, format_number(\"sum\", 0) of them on peat dengan round(\"mean\" * 100) persen, lalu Most in dengan array_first(aggregate('per_day_kab', 'array_agg', \"kabupaten\", filter:=\"date_wib\" = attribute(@parent, 'date_wib'), order_by:=-\"count\")) dan agregat fire events dengan last_day. Render as HTML dicentang; di bawahnya Insert/Edit Expression dan Dynamic Text. Bagian Variables menampilkan angka-angka item_id."}
+
+Subjudul juga membaca satelitnya dari data: nilai-nilai unik `satellite` di antara deteksi hari itu, `N` dan `N20` pada
+2019, yang diubah menjadi nama dengan `map()`. Pada 2019 subjudulnya berbunyi "S-NPP and NOAA-20"; pada 19 Desember
+2026 bunyinya "NOAA-21" (Bab 14). Dan "since 1 July" tidak diketik: itu adalah tanggal pertama di `per_day`, sehingga
+file musim yang dimulai pada hari lain akan menyatakannya sendiri.
+
+## 5. Tabel
+
+**Add Item > Add Attribute Table** menampilkan baris-baris sebuah layer. Tabel kejadian terbesar yang menyala pada hari
+itu:
+
+- **Layer**: `fire events`;
+- **Feature Filtering**: **Maximum rows** 4, **Filter with** `"last_day" = attribute(@atlas_feature, 'date_wib')`;
+- **Attributes…**: kolom-kolomnya, masing-masing berupa ekspresi dengan judulnya sendiri, diurutkan menurut `n` secara
+  menurun.
+
+| Judul kolom | Ekspresi |
+|---|---|
+| Event | `to_string("event")` |
+| Kabupaten | `"kabupaten"` |
+| Since | `format_date("first_day", 'd MMMM')` |
+| Days with detections | `"days"` |
+| Detections | `"n"` |
+| Mostly on peat | `if(aggregate('events_on_peat', 'count', "event", filter:="event" = attribute(@parent, 'event')) > 0, 'yes', 'no')` |
+
+`to_string` mencegah kejadian 1148 ditulis "1,148" seperti sebuah kuantitas. Kolom terakhir mencari kejadian itu di
+`events_on_peat`, hasil pemisahan Bab 7. Dengan **Empty tables** dibiarkan pada **Draw Headers Only**, hari tanpa
+kejadian memberi tabel yang hanya berisi judul kolomnya, seperti pada halaman 19 Desember 2026 di Bab 14.
+
+Tabel kabupaten adalah item yang sama pada `per_day_kab`: filter `"date_wib" = attribute(@atlas_feature, 'date_wib')`,
+5 baris, diurutkan menurut `count`, dengan porsi di gambut sebagai `round("mean" * 100) || '%'`.
+
+![Tabel atribut kejadian terbesar: layer, filter, dan jumlah baris maksimum.](images/15-table.png){fig-alt="Item Properties sebuah Attribute table. Main Properties: Source Layer Features, Layer fire events, Refresh Table Data, Attributes. Feature Filtering: Maximum rows 4; Remove duplicate rows tidak dicentang; Show only features visible within a map tidak dicentang; Filter with dicentang, \"last_day\" = attribute(@atlas_feature, 'date_wib'). Appearance: Cell margins 0.80 mm, Display header On First Frame, Empty tables Draw Headers Only, Oversized text Truncate Text. Show Grid dicentang, lebar garis 0.50 mm, hitam, garis horizontal dan vertikal."}
+
+## 6. Grafik
+
+**Add Item > Add Chart** menggambar grafik dari sebuah layer. **Chart type**-nya adalah **Bar chart**, **Line chart**,
+atau **Pie chart**. Di bawah **Data Source** pilih **Layer** dan **Sort by**, tambahkan seri dengan tanda + hijau, lalu
+beri seri itu ekspresinya dengan **Modify Series…**: **X-axis**, **Y-axis**, dan **Filter with**.
+
+Grafik dua minggu terakhir memiliki dua seri pada `per_day`, diurutkan menurut `date_wib`:
+
+| Seri | X-axis | Y-axis | Filter with |
+|---|---|---|---|
+| on peat | `format_date("date_wib", 'd/M')` | `"sum"` | `"date_wib" <= attribute(@atlas_feature, 'date_wib') AND "date_wib" > attribute(@atlas_feature, 'date_wib') - make_interval(days:=14)` |
+| off peat | sama | `"count" - "sum"` | sama |
+
+![Grafik pada `per_day`, dengan kedua serinya.](images/15-chart.png){fig-alt="Item Properties sebuah Chart. Main Properties: Chart type Bar chart, tombol Modify Chart Properties, Flip axes tidak dicentang, Apply layer symbology colors. Data Source: Layer per_day; Sort by dicentang, date_wib; Generate categories from the layer symbology tidak dicentang; tombol plus hijau dan minus merah di atas daftar dua seri, on peat dan off peat; tombol Modify Series; Use only features visible within a map tidak dicentang; Use only features intersecting atlas feature tidak dicentang."}
+
+Grafik musim memiliki satu seri, yaitu deteksi setiap hari sampai hari halaman itu:
+
+![Seri grafik musim: jumlah hari pada sumbu X, dan hari atlas di filter.](images/15-series.png){fig-alt="Panel Series Details sebuah grafik. X-axis: day(\"date_wib\" - attribute(@atlas_feature, 'date_wib')). Y-axis: count. Filter with: \"date_wib\" <= attribute(@atlas_feature, 'date_wib')."}
+
+Sumbu X-nya berupa angka, bukan tanggal: `day("date_wib" - attribute(@atlas_feature, 'date_wib'))` bernilai 0 pada hari
+halaman itu, -7 seminggu sebelumnya, dan -75 pada awal musim. Sumbu **Categorical** akan mencetak label di bawah setiap
+satu dari 75 batang. Sumbu **Interval**, yang diatur di **Modify Chart Properties…**, mencetak satu label setiap
+**Label interval**, di sini 7.
+
+Batas-batas sumbu mengikuti data. **Minimum X axis**, **Maximum Y axis**, dan interval-intervalnya masing-masing
+memiliki tombol data-defined, dan ekspresi di baliknya dihitung saat halaman digambar:
+
+```
+day(to_date(aggregate('per_day', 'min', "date_wib")) - attribute(@atlas_feature, 'date_wib')) - 1
+```
+
+untuk awal sumbu X, dan untuk puncak sumbu Y, hitungan terbesar yang ditampilkan grafik, dibulatkan ke atas ke kelipatan
+500, atau ke kelipatan yang lebih kecil pada hari yang sepi (18 deteksi menjadi 20). Interval-intervalnya seperempat
+dari puncak itu. Di QGIS, yang lebih besar dari dua angka adalah `max()`; tidak ada `greatest()`. Dan
+`aggregate(..., 'min', "date_wib")` memberi tanggal dan waktu, yang diubah kembali menjadi tanggal oleh `to_date()`.
+
+![Modify Chart Properties: sumbu X adalah sumbu Interval, dan batas-batas sumbu bersifat data-defined.](images/15-plot.png){fig-alt="Panel Bar Chart Plot Properties. Chart Ranges: Minimum X axis, Maximum X axis, Minimum Y axis, dan Maximum Y axis, masing-masing dengan tombol data-defined; tombol Minimum X axis dan Maximum Y axis disorot sebagai aktif. Daftar Symbols dengan satu simbol merah. X Axis: Axis type Interval, Major interval 7, Minor interval 7, Label interval 7, Label placement Every Value. Y Axis: Major interval, Minor interval, dan Label interval, masing-masing dengan tombol data-defined yang aktif."}
+
+### Dua batasan grafik dalam atlas
+
+**Grafik dalam atlas hanya menggambar coverage layer.** Rancangan pertama memiliki grafik kabupaten hari itu, pada
+`per_day_kab`. Dalam ekspor atlas, grafik itu tidak menggambar satu batang pun. Lima grafik uji pada satu halaman
+menjelaskan sebabnya (ledger L45):
+
+| Grafik pada | Filter with | Batang, ekspor biasa | Batang, ekspor atlas |
+|---|---|---|---|
+| `per_day_kab` | tidak ada | ya | **tidak ada** |
+| `per_day_kab` | `"date_wib" = to_date('2019-09-14')` | ya | **tidak ada** |
+| `per_day_kab` | `"date_wib" = attribute(@atlas_feature, 'date_wib')` | tidak ada (tanpa atlas) | **tidak ada** |
+| `per_day` | `"date_wib" >= to_date('2019-09-01')` | ya | ya |
+| `per_day` | `"date_wib" > attribute(@atlas_feature, 'date_wib') - make_interval(days:=14)` | tidak ada (tanpa atlas) | ya |
+
+Grafik pada layer lain menggambar batang dalam ekspor biasa dan tidak menggambar apa pun dalam ekspor atlas, apa pun
+filternya. Grafik pada coverage layer menggambar batang di keduanya. Jadi kedua grafik buletin berada pada `per_day`,
+dan kabupaten hari itu menjadi sebuah tabel.
+
+**Tidak ada `aggregate()` dalam seri.** Grafik musim yang pertama menghitung hari-harinya dari tanggal pertama musim,
+dengan `aggregate('per_day', 'min', "date_wib")` di ekspresi X-axis-nya. Halamannya keluar dengan benar. Tetapi
+`qgis_process`, yang mengekspor halaman dalam rantai, menulis PDF lalu tidak pernah selesai: dengan ekspresi itu
+prosesnya belum selesai setelah 150 detik dan harus dihentikan, sedangkan proyek yang sama dengan ekspresi bab ini
+selesai dalam 37,6 detik (ledger L45). Inilah kasus macet di Bab 14. Grafik mengumpulkan serinya di latar belakang;
+jauhkan `aggregate()` dari seri, dan pakai di batas-batas data-defined, yang dihitung saat halaman digambar.
+
+## 7. Ekspor tanpa jendela
+
+Di designer, **Atlas > Export Atlas as PDF…** menulis setiap halaman atlas, 75 untuk musim ini. Rantai membutuhkan satu
+halaman, halaman hari itu, dan tanpa jendela. Itulah algoritme **Export atlas layout as PDF (single file)**,
+`native:atlaslayouttopdf`, yang dijalankan seperti di Bab 14 dengan proyek dan input-input berikut:
+
+```json
+{
+  "project_path": "C:/kalteng/daily/bulletin.qgz",
+  "inputs": {
+    "LAYOUT": "Daily bulletin",
+    "COVERAGE_LAYER": "per_day",
+    "FILTER_EXPRESSION": "\"date_wib\" = to_date('2019-09-14')",
+    "DPI": 200,
+    "TEXT_FORMAT": 1,
+    "OUTPUT": "C:/kalteng/daily/bulletins/bulletin_2019-09-14.pdf"
+  }
+}
+```
+
+Tiga di antaranya ada karena apa yang terjadi tanpa mereka (ledger L44, L45):
+
+- **FILTER_EXPRESSION memerlukan COVERAGE_LAYER.** Dengan filter saja, ekspor mengabaikan filter itu dan menulis ke-75
+  halaman, dalam 433 detik. Bila coverage layer juga diberikan, ekspor menulis satu halaman.
+- **TEXT_FORMAT 1** mempertahankan teks sebagai teks. Tanpanya, atau dengan 0, label dan tabel digambar sebagai
+  outline: PDF 14 September hanya memuat 43 kata teks, semuanya dari label HTML. Dengan 1 jumlahnya 300, dan halaman
+  itu dapat dicari serta dibaca oleh program.
+- **Hari yang tidak ada tidak menggagalkan proses.** Filter yang tidak cocok dengan halaman mana pun berakhir dengan exit
+  code 0, pesan galat "No atlas features found" di log, dan tanpa file. Rantai Bab 14 memeriksa apakah PDF-nya ada.
+
+Halaman 14 September pada 200 dpi berukuran 4,9 MB, satu halaman A4 berukuran 210 × 297 mm, dan ekspornya memakan
+waktu 32 sampai 41 detik dalam proses-proses bab ini, termasuk waktu mulai `qgis_process` (ledger L45).
+
+## 8. Pemeriksaan: buletin dibandingkan dengan hitungan manual
+
+Halaman yang menulis angkanya sendiri perlu diperiksa sekali terhadap angka yang dibuat dengan cara lain. Hitung
+14 September secara manual dari deteksi Bab 3, `hotspots_snpp` dan `hotspots_noaa20` yang berada di dalam
+kabupaten-kabupaten provinsi, dengan `Counter` seperti di Bab 13 dan peta gambut yang diambil sampelnya pada setiap deteksi; ambil
+kejadian-kejadiannya dari `today/fire_events.gpkg`. Lalu baca teks PDF dan cari setiap angka (ledger L45):
+
+| Di halaman | Hitungan manual | Di PDF |
+|---|---|---|
+| deteksi pada hari itu, di gambut, porsi | 11.910, 6.057, 51% | ditemukan |
+| kabupaten dengan deteksi terbanyak | Pulang Pisau | ditemukan |
+| lima kabupaten, deteksi dan porsi di gambut | Pulang Pisau 3.187 64%, Kapuas 2.683 44%, Kotawaringin Timur 1.872 54%, Kota Palangkaraya 1.520 48%, Katingan 955 30% | ditemukan, kelimanya |
+| kejadian kebakaran yang menyala pada hari itu | 381 | ditemukan |
+| sejak 1 Juli: deteksi, kejadian, sebagian besar di gambut | 92.235, 1.415, 483 | ditemukan |
+| hari tersibuk | 14 September | ditemukan |
+| empat kejadian terbesar yang menyala | 1148, 381, 22, 154, dengan kabupaten, hari pertama, jumlah hari, deteksi, gambut | ditemukan, keempat baris |
+
+Setiap angka di halaman sama dengan angka hasil hitungan manual. Grafik dua minggu dapat dibaca dengan cara yang sama:
+pada 14 September 6.057 deteksi di gambut dan 5.853 di luar gambut, dan pada 13 September 5.381 dan 4.968 (ledger L45).
+
+## Checkpoint
+
+Anda siap untuk Bab 16 bila semua hal ini benar:
+
+1. Layout `Daily bulletin` adalah atlas atas `per_day`, dan pratinjaunya untuk 14 September menampilkan 11.910 deteksi.
+2. Kedua grafik menggambar batang dalam **Atlas > Export Atlas as PDF…** untuk hari itu.
+3. `daily.py --day 2019-09-14` berakhir dengan `done` dan sebuah PDF satu halaman.
+4. Teks PDF itu dapat diseleksi, dan angka-angkanya adalah angka-angka dalam tabel di atas.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Grafik tergambar di designer tetapi tidak di atlas hasil ekspor | grafik berada pada layer selain coverage layer | letakkan grafik pada coverage layer, atau gunakan tabel |
+| PDF tertulis tetapi `qgis_process` tidak pernah selesai | `aggregate()` di ekspresi seri sebuah grafik | pindahkan ke batas sumbu data-defined |
+| Ke-75 hari diekspor | FILTER_EXPRESSION tanpa COVERAGE_LAYER | berikan keduanya |
+| Angka di PDF tidak dapat diseleksi | teks diekspor sebagai outline | `TEXT_FORMAT` 1 |
+| Sumbu tetap pada 0 sampai 10 | ekspresi data-defined gagal, misalnya karena `greatest()` | `max()`; uji ekspresinya di dialog ekspresi |
+| Kejadian 1148 ditulis "1,148" | angka diformat sebagai kuantitas | `to_string("event")` |
+| Aturan peta tidak menampilkan apa pun di jendela utama | `@atlas_feature` hanya ada di halaman atlas | memang demikian |
+
+## Selanjutnya
+
+Buletin adalah halaman bagi orang yang membaca halaman. Bagian V membawa data yang sama ke web: Bab 16 memotong musim
+ini menjadi tile yang dapat ditampilkan peramban.

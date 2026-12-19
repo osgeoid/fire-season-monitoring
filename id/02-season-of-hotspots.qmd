@@ -1,0 +1,293 @@
+---
+title: "Bab 2: Satu musim titik panas"
+glance:
+  build: "layer `hotspots_snpp` di `kalteng.gpkg`: 180.850 deteksi VIIRS tahun 2019 di sekitar provinsi yang ditandai FIRMS sebagai kebakaran vegetasi, masing-masing dengan kabupaten tempatnya jatuh, dihitung dengan tiga cara"
+  needs: "proyek dari Bab 1"
+  time: "sekitar 60 menit"
+  level: "lanjut"
+translated-from: 79065f6594f2
+---
+
+# Bab 2: Satu musim titik panas
+
+Bab 1 menghitung empat belas kabupaten. Bab ini menghitung 182.772 baris: setiap deteksi yang dibuat sensor VIIRS
+pada Suomi NPP pada 2019 di sebuah kotak di sekitar Kalimantan Tengah (ledger L3). Pada ukuran ini, urutan permintaan
+yang diajukan kepada QGIS mulai berpengaruh. Satu cara menanyakan titik panas mana yang berada di provinsi selesai
+dalam hitungan detik; cara lain, yang memberi jawaban yang sama, memakan waktu beberapa menit.
+
+Jadi bab ini membahas cara bekerja dengan data berukuran besar, sama banyaknya dengan membahas kebakaran. Bab ini
+memuat file dengan indeks spasial, memfilternya sebelum QGIS membaca baris-barisnya, menyimpan jawaban atas pertanyaan
+spasial sekali saja agar bab-bab berikutnya cukup memfilter sebuah field, dan memeriksa jawaban itu dengan tiga cara.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- memuat file teks berisi banyak titik dengan indeks spasial, dan menyebutkan apa yang diubah oleh indeks itu;
+- memfilter layer pada data provider-nya, sehingga QGIS tidak pernah membaca baris yang tidak disertakan;
+- memberi setiap titik poligon tempat titik itu berada, sekali saja, dengan Join attributes by location;
+- menjelaskan mengapa ekspresi yang dievaluasi sekali per titik itu lambat, dan membaliknya agar berjalan sekali per
+  poligon;
+- membuat kueri atas layer dengan SQL dalam virtual layer, dengan memakai indeks spasial;
+- menghitung dengan tanggal dan variabel proyek dalam sebuah filter.
+
+## 1. Tiga file, satu musim
+
+`sample-data/` memuat satu file per sensor, masing-masing file tahunan FIRMS untuk Indonesia yang dipotong pada kotak
+108° sampai 119° BT, 7° LS sampai 4° LU (ledger L3):
+
+| File | Sensor | Baris | Ukuran |
+|---|---|---|---|
+| `firms_viirs_snpp_2019.csv` | VIIRS, Suomi NPP | 182.772 | 14,5 MB |
+| `firms_viirs_noaa20_2019.csv` | VIIRS, NOAA-20 | 181.138 | 14,7 MB |
+| `firms_modis_2019.csv` | MODIS, Aqua dan Terra | 39.874 | 3,1 MB |
+
+Kotak ini sengaja dibuat lebih besar daripada provinsi. Kebakaran di Kalimantan Barat dan Kalimantan Selatan terjadi
+tepat di sebelahnya, dan asapnya tidak berhenti di batas wilayah; Bab 11 membutuhkannya. Bab ini bekerja dengan Suomi
+NPP. Bab 3 menambahkan dua sensor lainnya dan menanyakan sejauh mana ketiganya sesuai.
+
+Buka `firms_viirs_snpp_2019.csv` di editor teks. Baris pertama menyebutkan nama field-nya:
+
+```
+latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight,type
+-3.02945,115.16177,333.67,0.4,0.37,2019-01-01,0552,N,VIIRS,n,2,291.89,5.98,D,0
+```
+
+Sebuah titik, ukuran pikselnya (`scan`, `track`), kapan titik itu terlihat (`acq_date`, `acq_time`, dalam UTC), oleh
+satelit mana, seberapa yakin algoritmenya, apakah siang atau malam, dan `type`, yaitu sumber panas menurut perkiraan
+FIRMS (ledger L5). Bab 3 membaca field-field ini satu per satu.
+
+## 2. Memuat dengan indeks spasial
+
+1. Pilih **Layer > Add Layer > Add Delimited Text Layer…**.
+2. **File name**: `kalteng/data/firms_viirs_snpp_2019.csv`. **File Format**: **CSV (comma separated values)**.
+3. **Record and Fields Options**: centang **First record has field names** dan **Detect field types**.
+4. **Geometry Definition**: **Point coordinates**, **X field** `longitude`, **Y field** `latitude`, **Geometry CRS**
+   **EPSG:4326 - WGS 84**.
+5. **Layer Settings**: centang **Use spatial index**.
+6. Klik **Add**, lalu **Close**.
+
+![Add Delimited Text Layer, terisi untuk file VIIRS, dengan indeks spasial tercentang.](images/02-source.png){fig-alt="Halaman Add Delimited Text Layer pada Data Source Manager. File name berakhir dengan kalteng\\data\\firms_viirs_snpp_2019.csv; File Format CSV (comma separated values); di bawah Record and Fields Options, First record has field names dan Detect field types tercentang; di bawah Geometry Definition, Point coordinates dengan X field longitude, Y field latitude, dan Geometry CRS EPSG:4326 - WGS 84; di bawah Layer Settings, Use spatial index tercentang sedangkan Use subset index dan Watch file tidak. Tabel Sample Data menampilkan kolom latitude, longitude, bright_ti4, scan, track, dan acq_date dengan tipe yang terdeteksi, Decimal (double) dan Date, serta awal kolom acq_time, Integer, yang nilai-nilai pertamanya terbaca 0552 dan 0553."}
+
+Layer ini memiliki 182.772 titik (ledger L24). **Sample Data** di bagian bawah dialog menunjukkan bagaimana **Detect
+field types** membaca setiap kolom: `acq_date` adalah tanggal, bagus; `acq_time` adalah bilangan bulat, sehingga
+waktu `0552` menjadi angka 552 dan kehilangan nol di depannya (ledger L24). Tidak ada yang hilang yang tidak dapat
+dibangun kembali, dan Bab 3 membangunnya kembali.
+
+**Apa yang dilakukan indeks spasial.** File teks tidak memiliki indeks: untuk menjawab "titik mana yang berada di
+poligon ini?" QGIS harus membaca setiap baris dan menguji setiap titik. Dengan **Use spatial index**, provider
+membangun indeks di memori saat memuat, berupa struktur pohon kotak pembatas, dan pertanyaan itu pertama-tama menanyakan kepada
+pohon itu titik mana yang mungkin berada di dalam kotak poligon. Di komputer penulis, memberi setiap titik panas
+kabupatennya (bagian 4) memakan waktu sekitar 13 detik tanpa indeks dan sekitar 5 detik dengan indeks (ledger L24).
+Jawabannya sama; indeks hanya menghemat pembacaan. Waktu Anda akan berbeda menurut komputer Anda; rasionya yang perlu
+diperhatikan.
+
+## 3. Filter pada provider
+
+`type` menyatakan apa setiap titik menurut FIRMS (ledger L5):
+
+| `type` | Artinya | Baris |
+|---|---|---|
+| 0 | dugaan kebakaran vegetasi | 180.850 |
+| 1 | gunung api aktif | 19 |
+| 2 | sumber panas statis lain di darat | 1.564 |
+| 3 | lepas pantai | 339 |
+
+Jumlah dari file (ledger L3). Tipe 1 sampai 3 adalah panas yang sudah diketahui FIRMS bukan kebakaran vegetasi.
+Tutorial ini membahas kebakaran vegetasi, jadi tipe 0 yang dipertahankan.
+
+Filter dapat dipasang di dua tempat, dan perbedaannya penting pada ukuran ini. Filter tabel atribut menyembunyikan
+baris yang sudah dibaca QGIS. Filter pada **data provider** (penyedia data) langsung ke sumbernya: baris yang tidak
+disertakan tidak pernah dibaca, tidak pernah digambar, dan tidak pernah dilihat oleh tool apa pun.
+
+1. Klik kanan `firms_viirs_snpp_2019` dan pilih **Filter…**. Query Builder terbuka.
+2. Ketik di kotak bagian bawah, atau susun dengan mengklik dua kali `type`, `=`, dan sebuah nilai:
+
+```
+"type" = 0
+```
+
+3. Klik **OK**.
+
+![Query Builder layer VIIRS, dengan filter "type" = 0.](images/02-query.png){fig-alt="Query Builder, berjudul Set provider filter on firms_viirs_snpp_2019 (provider: delimitedtext). Daftar Fields digulir sampai akhir, dengan type terpilih di bawah satellite, instrument, confidence, version, bright_ti5, frp, dan daynight. Di bawahnya ada tombol-tombol operator, dan di bawah Provider Specific Filter Expression kotaknya memuat filter: field type, sama dengan, 0. Tombol di bagian bawah adalah OK, Test, Clear, Save, Load, Cancel, dan Help."}
+
+Ikon filter muncul di samping layer di panel **Layers**. Klik kanan layer dan pilih **Show Feature
+Count**: 180.850 (ledger L24). Mulai sekarang setiap tool hanya melihat titik-titik itu.
+
+## 4. Kabupaten setiap titik panas, sekali saja
+
+Pertanyaan "titik panas ini ada di kabupaten mana?" muncul lagi di hampir setiap bab: jumlah per kabupaten di Bab 7,
+buletin Bab 15, pemeriksaan Bab 18. Jika ditanyakan ulang setiap kali, biayanya dibayar ulang setiap kali. Jika
+ditanyakan sekali dan disimpan dalam sebuah field, biayanya hanya sebuah filter.
+
+**Processing > Toolbox**, **Vector general > Join attributes by location**:
+
+| Parameter | Nilai |
+|---|---|
+| **Join to features in** | `firms_viirs_snpp_2019` |
+| **Features they (geometric predicate)** | hanya **are within** |
+| **By comparing to** | `kabupaten` |
+| **Fields to add** | hanya `kabupaten` |
+| **Join type** | **Take attributes of the first matching feature only (one-to-one)** |
+| **Discard records which could not be joined** | tidak dicentang |
+| **Joined layer** | `[Create temporary layer]` |
+
+![Join attributes by location: kabupaten setiap titik panas, dengan tetap mempertahankan titik panas di luar provinsi.](images/02-join.png){fig-alt="Dialog Join attributes by location. Join to features in: firms_viirs_snpp_2019 [EPSG:4326]. Features they (geometric predicate): hanya are within yang tercentang, di antara intersect, contain, equal, touch, overlap, dan cross. By comparing to: kabupaten [EPSG:9489]. Fields to add: kabupaten. Join type: Take attributes of the first matching feature only (one-to-one); Discard records which could not be joined tidak dicentang; Joined layer [Create temporary layer]. Di kanan, teks bantuan algoritmenya."}
+
+Klik **Run**. Log menyebutkan berapa fitur yang berhasil di-join: 91.746 dari 180.850 (ledger L24). Sisanya, 89.104,
+terletak di luar provinsi; karena **Discard records…** tidak dicentang, titik-titik itu tetap ada, dengan NULL di
+`kabupaten`, dan itulah yang dibutuhkan Bab 11.
+
+Tool ini memproyeksikan ulang `kabupaten` ke CRS titik secara langsung (on the fly), dan output-nya mempertahankan CRS
+input-nya, EPSG:4326. Jadi simpan ke GeoPackage dalam EPSG:9489: klik kanan layer sementara `Joined layer`, **Export >
+Save Features As…**, **GeoPackage**, file `kalteng/data/kalteng.gpkg`, **Layer name** `hotspots_snpp`, **CRS**
+**EPSG:9489 - SRGI2013 / UTM zone 49S**. Hapus layer sementara dan layer CSV; ganti nama layer baru itu menjadi
+`hotspots_snpp`.
+
+GeoPackage membangun indeks spasial untuk setiap layer yang disimpannya, sehingga layer baru itu memilikinya tanpa
+perlu diminta. Ukuran file bertambah dari 6,8 MB menjadi 42,4 MB (ledger L24).
+
+![Musim 2019 di sekitar Kalimantan Tengah: setiap deteksi VIIRS untuk kebakaran vegetasi, sebagai titik merah kecil.](images/02-map.png){fig-alt="Jendela QGIS dengan layer hotspots_snpp, kabupaten, dan provinsi. Peta, dalam EPSG:9489, menampilkan kabupaten-kabupaten berwarna pasir di antara wilayah tetangga berwarna abu-abu pucat, tertutup ribuan titik merah kecil. Titik-titik paling rapat di sepanjang pantai selatan provinsi dan di bagian tenggaranya, dan rapat lagi di Kalimantan Barat di sebelah barat dan Kalimantan Selatan di sebelah tenggara; bagian utara provinsi hanya memiliki sedikit titik."}
+
+## 5. Menghitung dengan tiga cara
+
+Berapa titik panas yang jatuh di Kalimantan Tengah? Tiga jalur, masing-masing tidak bergantung pada yang lain.
+
+**Dengan filter.** Jawabannya kini sudah tersimpan. Buka tabel atribut `hotspots_snpp`, pilih **Advanced Filter
+(Expression)** di kiri bawah, dan ketik:
+
+```
+"kabupaten" IS NOT NULL
+```
+
+Bilah judul tabel menghitung fiturnya, dan setelah filter, fitur yang dipertahankannya: 91.746 dari 180.850 (ledger
+L24). Filter pada atribut itu cepat: filter itu hanya membaca satu field.
+
+**Dengan ekspresi, dari poligon.** Jalur ini tidak memakai field yang tersimpan. Pilih `kabupaten`, buka kalkulator
+field, dan lihat pratinjaunya:
+
+```
+sum(array_length(overlay_contains('hotspots_snpp', $id)))
+```
+
+`overlay_contains` mendaftar titik panas yang dimuat oleh satu kabupaten, `array_length` menghitungnya, dan `sum`
+menjumlahkan hasil hitungan ke-14 kabupaten. Pratinjau menunjukkan 91.746 setelah beberapa detik (ledger L24).
+
+![Hitungan dengan ekspresi pada kabupaten: 91.746.](images/02-count.png){fig-alt="Field Calculator pada kabupaten. Kotak ekspresi memuat sum(array_length(overlay_contains('hotspots_snpp', $id))); Feature: 6201; Preview: 91746."}
+
+Pertanyaan yang sama, bila diajukan dari sisi sebaliknya, jauh lebih lambat. `overlay_within('kabupaten')` sebagai
+filter pada `hotspots_snpp` memberi 91.746 yang sama, tetapi dievaluasi sekali untuk setiap 180.850 titik, bukan
+sekali untuk setiap 14 kabupaten; di komputer penulis waktunya sekitar 3,5 menit, dibandingkan sekitar 8 detik (ledger
+L24). Bila sebuah ekspresi menanyakan dua layer, biarkan ekspresi itu berjalan pada layer yang lebih kecil.
+
+Untuk melihat hitungan per kabupaten, jadikan ekspresi yang sama sebuah virtual field pada `kabupaten`: nama `n_snpp`,
+**Integer (32 bit)**, ekspresi `array_length(overlay_contains('hotspots_snpp', $id))`.
+
+![Titik panas setiap kabupaten, dengan virtual field.](images/02-kabupaten.png){fig-alt="Tabel atribut kabupaten dengan kolom fid, kab_bps, kab_kemendagri, kabupaten, dan n_snpp, 14 baris dari Kotawaringin Barat 5587, Kotawaringin Timur 13382, dan Kapuas 14885 sampai Pulang Pisau 22312, Gunung Mas 1452, Barito Timur 694, dan Murung Raya 1050."}
+
+| Kabupaten | Titik panas | Kabupaten | Titik panas |
+|---|---|---|---|
+| Pulang Pisau | 22.312 | Kotawaringin Barat | 5.587 |
+| Kapuas | 14.885 | Sukamara | 3.874 |
+| Kotawaringin Timur | 13.382 | Barito Selatan | 2.570 |
+| Kota Palangkaraya | 9.273 | Gunung Mas | 1.452 |
+| Seruyan | 9.228 | Murung Raya | 1.050 |
+| Katingan | 6.416 | Barito Timur | 694 |
+| | | Barito Utara | 568 |
+| | | Lamandau | 455 |
+
+Ledger L24. Sebanyak 24,3% deteksi di provinsi ini jatuh di Pulang Pisau, yang luasnya 6,3% dari luas provinsi (Bab 1).
+Kota Palangkaraya, kabupaten terkecil, berada di urutan keempat. Bab 7 menanyakan apa kesamaan tempat-tempat itu.
+
+**Dengan SQL.** Virtual layer adalah kueri dalam SQL SQLite atas layer-layer proyek, dengan fungsi-fungsi spasial
+SpatiaLite. Pilih **Layer > Add Layer > Add/Edit Virtual Layer…**. Layer proyek dapat disebut langsung namanya dalam
+kueri, jadi ketik di **Query**:
+
+```sql
+SELECT k.kabupaten, count(*) AS n
+FROM kabupaten AS k
+JOIN hotspots_snpp AS h
+  ON h._search_frame_ = k.geometry AND ST_Within(h.geometry, k.geometry)
+GROUP BY k.kabupaten
+ORDER BY n DESC
+```
+
+Klik **Add**. Layer baru `virtual_layer` adalah tabel 14 baris, dengan hitungan yang sama seperti `n_snpp`, yang
+jumlahnya 91.746 (ledger L24).
+
+![Virtual layer: titik panas per kabupaten dengan SQL.](images/02-virtual.png){fig-alt="Tabel atribut virtual_layer dengan kolom kabupaten dan n, 14 baris yang diurutkan dari Pulang Pisau 22312, Kapuas 14885, dan Kotawaringin Timur 13382 turun sampai Barito Timur 694, Barito Utara 568, dan Lamandau 455."}
+
+`h._search_frame_ = k.geometry` bukan SQL yang dikenal SQLite: itulah cara memberi tahu virtual layer QGIS agar
+memakai indeks spasial `hotspots_snpp`, sehingga hanya titik yang kotaknya bertemu dengan kotak kabupaten yang
+dipertahankan sebelum `ST_Within` mengujinya secara tepat. Tanpa baris itu, kueri menguji setiap titik terhadap setiap
+kabupaten, 2,5 juta pasangan pada poligon yang rumit. Di komputer penulis waktunya sekitar 70 detik dengan baris itu
+dan 22 menit tanpa baris itu (ledger L24).
+
+## 6. Seberapa banyak dari setahun yang tercakup musim?
+
+Bab 1 menetapkan musim dari Juli sampai November dalam variabel `season_start` dan `season_end`. Seberapa banyak dari
+setahun yang dipertahankannya? Di tabel atribut `hotspots_snpp`, pilih lagi **Advanced Filter (Expression)** dan ketik:
+
+```
+"kabupaten" IS NOT NULL
+AND "acq_date" >= to_date(@season_start)
+AND "acq_date" <= to_date(@season_end)
+```
+
+Hasilnya 91.263 dari 91.746 deteksi di provinsi, 99,5% (ledger L24). Jangan di Query Builder: filter provider
+diserahkan ke SQL milik GeoPackage, yang tidak mengenal `to_date` maupun `@season_start`, dan layer tidak akan
+menampilkan satu fitur pun (ledger L27). Per bulan:
+
+| Bulan | Deteksi | Bulan | Deteksi |
+|---|---|---|---|
+| Januari sampai Juni | 338 | September | 63.370 |
+| Juli | 2.243 | Oktober | 7.100 |
+| Agustus | 10.683 | November | 7.867 |
+| | | Desember | 145 |
+
+Tanggal dalam UTC (ledger L24). September saja memuat 69,1% dari setahun. Hari tersibuk adalah 13 September 2019,
+dengan 6.346 deteksi dalam satu hari, pada pekan ketika BMKG melaporkan PM10 di atas 400 µg/m³ di Sampit (ledger L20,
+L24). Tanggal di sini adalah tanggal UTC; Bab 3 menunjukkan mengapa itu tidak persis sama dengan hari yang dijalani
+orang.
+
+## 7. Pemeriksaan: hitungan yang sama dengan tiga cara
+
+| Jalur | Tool | Jumlah |
+|---|---|---|
+| sebuah field, diisi sekali | Join attributes by location, lalu filter `"kabupaten" IS NOT NULL` | 91.746 |
+| ekspresi dari poligon | `sum(array_length(overlay_contains('hotspots_snpp', $id)))` | 91.746 |
+| SQL | virtual layer dengan `ST_Within` | 91.746 |
+
+Ketiganya sesuai, begitu pula hitungan per kabupatennya, kabupaten demi kabupaten (ledger L24). Ketiganya juga sesuai
+dengan hitungan yang dibuat di luar QGIS untuk Bab 1, dengan geopandas, pada batas wilayah BIG yang tidak
+disederhanakan: 91.746 (ledger L23).
+
+Jika satu jalur memberi angka yang berbeda, lihat dulu apa yang dihitung masing-masing. Titik yang tepat berada di
+batas antara dua kabupaten tidak berada di dalam keduanya, baik menurut `ST_Within` maupun menurut `are within`; titik
+panas yang terhitung dua kali berarti join diatur ke one-to-many.
+
+## Checkpoint
+
+Anda siap untuk Bab 3 bila semua hal ini benar:
+
+1. `kalteng.gpkg` memuat `hotspots_snpp`, 180.850 titik dalam EPSG:9489, dengan field `kabupaten`.
+2. `"kabupaten" IS NOT NULL` mempertahankan 91.746 di antaranya, dan tidak ada titik dengan `type` selain 0.
+3. `kabupaten` memiliki virtual field `n_snpp`, dan nilai-nilainya berjumlah 91.746.
+4. Virtual layer memberi 14 hitungan yang sama.
+5. Filter musim dengan `@season_start` dan `@season_end` mempertahankan 91.263.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Layer CSV tidak memiliki titik di peta | **X field** dan **Y field** tertukar, atau **No geometry** yang dipilih | `longitude` adalah X, `latitude` adalah Y |
+| Titik-titik terletak di lepas pantai Afrika Barat | layer diberi CRS terproyeksi | **Geometry CRS** EPSG:4326 |
+| **Filter…** berwarna abu-abu | layer dalam mode edit | keluar dari mode edit dulu |
+| Join memberi 0 fitur yang di-join | predikatnya **contains**, bukan **are within** | titik-titik berada di dalam kabupaten |
+| Join memberi lebih banyak baris daripada input-nya | tipe join-nya one-to-many | **Take attributes of the first matching feature only** |
+| Virtual layer tetap kosong atau sangat lambat | baris `_search_frame_` hilang atau salah ketik | salin kueri persis seperti tertulis |
+| `to_date(@season_start)` memberi NULL | variabel tidak ada atau salah ketik | **Project > Properties > Variables** |
+
+## Selanjutnya
+
+Kini ada satu layer dari satu sensor. Bab 3 menambahkan NOAA-20 dan MODIS, dan membaca field-field yang dilewati bab
+ini: seberapa yakin setiap deteksi, apakah siang atau malam, pukul berapa saat itu di Palangka Raya, dan seberapa
+sering dua satelit melihat kebakaran yang sama.

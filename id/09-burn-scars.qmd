@@ -1,0 +1,278 @@
+---
+title: "Bab 9: Bekas terbakar"
+glance:
+  build: "raster dNBR di atas dua tile Sentinel-2 antara 25 Juli dan 23 Oktober 2019, digambar dalam kelas keparahan USGS, layer bekas terbakar dari ambang yang ditetapkan sebelumnya, dan perbandingan bekas terbakar itu dengan deteksi VIIRS dan kejadian kebakaran"
+  needs: "proyek dari Bab 8 dan koneksi internet"
+  time: "sekitar 90 menit"
+  level: "lanjut"
+translated-from: dc5bb26eab2f
+---
+
+# Bab 9: Bekas terbakar
+
+Sebuah deteksi menyatakan bahwa ada sesuatu yang panas saat satelit melintas. Deteksi tidak menyatakan seberapa luas
+lahan yang terbakar. Permukaan yang terbakar memantulkan cahaya secara berbeda dari permukaan yang tidak terbakar, dan
+dua citra, satu sebelum musim dan satu sesudahnya, memperlihatkan perbedaannya.
+
+Bab ini mengukurnya di atas dua tile Sentinel-2 dari Bab 8 (109,8 kali 209,8 km, dari Palangkaraya sampai pantai), lalu
+menyandingkan hasilnya dengan deteksi. Satelit yang melihat panas dan satelit yang melihat permukaan lahan adalah dua
+saksi yang independen. Di tempat keduanya sejalan, keduanya mungkin benar; di tempat keduanya tidak sejalan, bab ini
+menyebutkan seberapa sering.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- memperlakukan dua tile sebagai satu raster dengan virtual raster, tanpa menyalin satu piksel pun;
+- menghitung sebuah indeks atas dua tanggal dalam satu ekspresi Raster Calculator, dengan mask awan di dalamnya;
+- mengelaskan raster kontinu menurut tabel yang telah dipublikasikan, dan menetapkan ambang sebelum melihat hasilnya;
+- menambahkan piramida (overview) agar raster besar digambar dengan cepat;
+- membandingkan luas dari satu sensor dengan titik dari sensor lain, dan melaporkan ketidaksesuaiannya.
+
+## 1. Indeks
+
+Vegetasi yang sehat memantulkan kuat di inframerah dekat dan lemah di inframerah gelombang pendek; lahan yang baru
+terbakar sebaliknya. **Normalized Burn Ratio** menggabungkan keduanya (UN-SPIDER; ledger L36):
+
+```
+NBR = (NIR - SWIR) / (NIR + SWIR)
+```
+
+Vegetasi yang sehat memiliki NBR tinggi; lahan yang baru terbakar memiliki NBR rendah. Perubahan di antara dua tanggal
+adalah **differenced NBR**:
+
+```
+dNBR = NBR before - NBR after
+```
+
+dNBR positif yang besar berarti permukaan itu kehilangan apa yang membuat NBR-nya tinggi.
+
+Untuk Sentinel-2, NIR adalah band 8A (865 nm) dan SWIR adalah band 12 (2.190 nm), keduanya pada 20 m (metadata item;
+ledger L35). Band 8 juga inframerah dekat, tetapi pada 10 m; band 8A dipilih karena ukuran pikselnya sama dengan band 12.
+
+Nilai piksel tidak perlu dikonversi. Dalam rasio antara selisih dan jumlah, skala 0,0001 saling menghapus:
+(a × 0,0001 - b × 0,0001) / (a × 0,0001 + b × 0,0001) = (a - b) / (a + b). Offset tidak akan saling menghapus, dan Bab 8
+menunjukkan bahwa dalam koleksi ini offset sudah tidak ada lagi di dalam piksel (ledger L33). Nilai mentah itulah yang
+dipakai.
+
+## 2. Dua tile sebagai satu
+
+Citra yang dipakai adalah item baseline 05.00 dari Bab 8: 25 Juli dan 23 Oktober 2019, tile 49MHS dan 49MHT. Itu
+berarti dua belas file: band 8A, 12, dan SCL, dua tile, dua tanggal.
+
+Kedua tile bertumpang tindih sebanyak 489 baris, 9,8 km (ledger L35). Ekspresi Raster Calculator membaca satu raster
+per nama, jadi buat satu raster per band dan tanggal dari kedua tile. **Raster > Miscellaneous > Build Virtual Raster…**:
+
+- **Input layers**: kedua file band 8A tanggal 25 Juli, 49MHS lebih dulu, lalu 49MHT. Tambahkan seperti di Bab 8
+  (**Layer > Add Layer > Add Raster Layer…**, **Protocol: HTTP(S), cloud, etc.**), dan pilih dengan tombol **…**;
+- **Resolution** **Average** (keduanya 20 m, jadi pilihan apa pun memberi 20 m);
+- **Place each input file into a separate band** tidak dicentang: tile-tile diletakkan berdampingan, bukan bertumpuk;
+- **Virtual** `B8A_0725.vrt`.
+
+![Dialog Build virtual raster.](images/09-vrt-dialog.png){fig-alt="Dialog Build virtual raster. Input layers: 2 inputs selected. Resolution Average. Place each input file into a separate band dan Allow projection difference tidak tercentang. Output Virtual adalah file sementara, dengan Open output file after running algorithm tercentang. Pemanggilan konsol GDAL/OGR terbaca gdalbuildvrt -overwrite -resolution average -r nearest -srcnodata 0 -input_file_list, lalu sebuah file teks yang memuat daftar input, dan output .vrt."}
+
+Hasilnya adalah raster berukuran 5.490 kali 10.491 piksel, dan file-nya sekitar 2 KB (ledger L35). File itu tidak
+memuat piksel, hanya alamat kedua file dan letak masing-masing. Saat dibangun dari file jarak jauh, prosesnya memakan
+7,6 detik dan kedua alamat jarak jauh itu tersimpan di dalamnya; satu jendela 512 kali 512 yang dibaca melaluinya
+mengunduh 1,7 MB (ledger L35).
+
+Di tempat kedua tile bertumpang tindih, tile mana yang memberi piksel? File terakhir dalam daftar (dokumentasi GDAL;
+ledger L37). Dan itu sedikit berpengaruh: di area tumpang tindih kedua tile memberi nilai yang berbeda untuk tempat yang
+sama, dengan median selisih 32 pada band 8A tanggal 25 Juli dan 105 pada 23 Oktober (ledger L35). Setiap tile diproses
+sendiri-sendiri. Jadi pertahankan urutan yang sama, 49MHS lalu 49MHT, di keenam virtual raster, sehingga setiap piksel
+di area tumpang tindih berasal dari tile yang sama pada kedua tanggal.
+
+File-file itu menyatakan 0 sebagai nilai no-data, dan Build virtual raster mempertahankannya (dokumentasi GDAL;
+ledger L37). Mengisi **Nodata value(s) for input bands** dengan 0 di bawah **Advanced Parameters** tidak membuat
+perbedaan di sini: mosaiknya sama piksel demi piksel (ledger L35). Field itu ada untuk file yang tidak menyatakan nilai
+no-data-nya sendiri.
+
+Ulangi untuk keenamnya: `B8A_0725`, `B12_0725`, `SCL_0725`, `B8A_1023`, `B12_1023`, `SCL_1023`. Masing-masing memakan
+waktu kurang dari satu detik dari file lokal (ledger L35).
+
+**Streaming atau mengunduh.** Kedua belas file itu berjumlah 442,6 MB: band 8A 231,7 MB, band 12 204,5 MB, SCL 6,4 MB
+(ledger L35). Peta hanya membaca apa yang digambarnya, tetapi perhitungan atas setiap piksel membaca setiap piksel,
+sehingga Raster Calculator akan menarik kira-kira sebanyak itu. Pada koneksi yang lambat, unduh file-file itu lebih dulu
+(klik kanan sebuah item di halaman STAC, **Download Assets…**) dan bangun virtual raster dari salinan lokalnya.
+Hasilnya sama.
+
+## 3. dNBR dalam satu ekspresi
+
+**Raster > Raster Calculator…**. Band-band muncul di **Raster Bands** sebagai `B8A_0725@1` dan seterusnya. Ekspresinya,
+dengan mask scene classification dari Bab 8 di dalamnya:
+
+```
+(("B8A_0725@1" - "B12_0725@1") / ("B8A_0725@1" + "B12_0725@1")
+ - ("B8A_1023@1" - "B12_1023@1") / ("B8A_1023@1" + "B12_1023@1"))
+/ (("SCL_0725@1" = 4 OR "SCL_0725@1" = 5) AND ("SCL_1023@1" = 4 OR "SCL_1023@1" = 5))
+```
+
+Dua baris pertama adalah dNBR. Baris terakhir adalah mask-nya: perbandingan itu memberi 1 di tempat kedua tanggal berupa
+vegetasi (kelas 4) atau lahan tak bervegetasi (kelas 5), dan 0 di tempat lain. Membagi dengan 1 mempertahankan nilainya;
+membagi dengan 0 tidak memberi nilai. **Output layer** `dnbr.tif`, **Output format** **GeoTIFF**, extent dari
+`B8A_0725`.
+
+![Raster Calculator dengan ekspresi dNBR.](images/09-calc-dialog.png){fig-alt="Raster Calculator. Daftar Raster Bands memuat B12_0725@1, B12_1023@1, B8A_0725@1, B8A_1023@1, dua layer B8A jarak jauh tanggal 25 Juli, SCL_0725@1, dan SCL_1023@1. Di bawah Result Layer, kotak Output layer kosong, Output format GeoTIFF, dan extent B8A_0725: North 9800020, West 799980, East 909780, South 9590200. Di bawahnya ada tombol-tombol operator, dan kotak ekspresi memuat ekspresi dNBR dalam tiga baris, yang terakhir membagi dengan mask SCL kedua tanggal. Baris di bawahnya terbaca Expression valid. Tombol OK berwarna abu-abu."}
+
+Pada file lokal prosesnya memakan 17,2 detik dan menulis 230,5 MB, nilai 32-bit untuk masing-masing dari 57,6 juta
+piksel (ledger L35). Mask yang sama yang ditulis dengan `if(mask, dNBR, -9999)` memberi piksel yang sama dan memakan
+21,4 detik. Keduanya sesuai sampai bit terakhir dengan perhitungan independen di Python (ledger L35).
+
+Mask itu mempertahankan 42.789.018 piksel, 17.116 km², 75,5% dari piksel yang memiliki data pada kedua tanggal
+(ledger L35). Pada salah satu tanggal, mask itu membuang 3.268 km² air, 607 km² awan berprobabilitas sedang, 439 km²
+awan berprobabilitas tinggi, 474 km² sirus tipis, dan 578 km² bayangan awan. Sebuah piksel dapat termasuk dalam lebih
+dari satu kategori ini, sehingga jumlahnya tidak sama dengan total.
+
+**Pengujian, sekali lagi.** Seandainya offset dari metadata item diterapkan pada kedua band, perhitungan yang sama
+memberi median dNBR 0,30 dan persentil ke-99 1,93, melebihi 1,3 di puncak tabel di bawah (ledger L35). Perhitungan itu
+akan mengelaskan 9.446 km² sebagai keparahan sedang-rendah atau lebih buruk, bukan 2.636. Aritmetikanya benar pada
+keduanya; input-nya tidak.
+
+## 4. Kelas-kelas, dan ambang yang ditetapkan sebelumnya
+
+UN-SPIDER memberikan kelas keparahan USGS untuk dNBR (ledger L36). Di atas kedua tile (ledger L35):
+
+| dNBR | Kelas | Luas, km² | Bagian |
+|---|---|---|---|
+| -0,500 sampai -0,251 | pertumbuhan kembali, tinggi | 56,1 | 0,3% |
+| -0,250 sampai -0,101 | pertumbuhan kembali, rendah | 302,1 | 1,8% |
+| -0,100 sampai +0,099 | tidak terbakar | 11.161,7 | 65,2% |
+| +0,100 sampai +0,269 | keparahan rendah | 2.945,0 | 17,2% |
+| +0,270 sampai +0,439 | keparahan sedang-rendah | 885,5 | 5,2% |
+| +0,440 sampai +0,659 | keparahan sedang-tinggi | 944,8 | 5,5% |
+| +0,660 sampai +1,300 | keparahan tinggi | 804,3 | 4,7% |
+
+Gambarkan kelas-kelas itu: **Layer Properties > Symbology**, **Render type** **Singleband pseudocolor**,
+**Interpolation** **Discrete**, lalu satu kelas per baris dengan nilai atas setiap rentang dan labelnya.
+
+![dNBR di atas kedua tile dalam kelas USGS, dengan kejadian kebakaran dan kabupaten.](images/09-dnbr-map.png){fig-alt="Peta dNBR di atas kedua tile, sebuah jalur memanjang dari Palangkaraya ke selatan sampai pantai, dalam kelas USGS, dengan garis luar kabupaten dan kejadian kebakaran berwarna hitam. Sebagian besar jalur berwarna hijau, unburned. Bercak oranye dan ungu, keparahan sedang sampai tinggi, mengelompok di dalam garis luar kejadian kebakaran, terutama di tengah dan barat daya jalur, dengan kuning, low severity, di sekelilingnya. Area kuning dan oranye yang luas juga menyebar di tenggara jalur, tempat garis luar kejadian lebih sedikit. Celah putih adalah piksel yang di-mask: sungai, awan, dan laut. Legenda memuat tujuh kelas dari enhanced regrowth, high sampai high severity."}
+
+Sumber yang sama menyebutkan bahwa nilai dNBR bervariasi dari kasus ke kasus dan bahwa pemeriksaan lapangan dianjurkan
+(ledger L36). Tabel itu adalah panduan, bukan kalibrasi untuk gambut di Kalimantan. Jadi tentukan apa arti "terbakar"
+sebelum membandingkan apa pun dengannya:
+
+**Terbakar berarti dNBR 0,27 atau lebih**, keparahan sedang-rendah ke atas. Mengecualikan kelas keparahan rendah, 0,10
+sampai 0,27, adalah pilihan, bukan temuan: kelas itulah yang paling dekat dengan "tidak terbakar", dan bab ini lebih
+memilih melewatkan kebakaran ringan daripada menghitung perubahan yang bukan kebakaran. Pilihan ini berpengaruh.
+Pada 0,10 luas terbakar akan menjadi 5.581,3 km²; pada 0,27 luasnya 2.635,7 km² (ledger L35). Bab ini menetapkan 0,27
+di sini, sebelum bagian 7 menyandingkannya dengan deteksi, sehingga perbandingan itu tidak dapat dipakai untuk
+menyetelnya.
+
+## 5. Piramida
+
+Pada skala seluruh kedua tile, satu piksel layar mencakup ratusan piksel raster. Tanpa salinan raster yang lebih kecil,
+QGIS membaca bagian file yang jauh lebih banyak daripada yang dibutuhkan tampilan. **Raster > Miscellaneous > Build
+Overviews (Pyramids)…**: **Input layer** `dnbr`, dan di bawah **Advanced Parameters** **Overview levels** `2 4 8 16`,
+**Resampling method** **Nearest Neighbour (default)**, **Overviews format** **Internal (if possible)**.
+
+![Dialog Build overviews.](images/09-overviews-dialog.png){fig-alt="Dialog Build overviews (pyramids). Input layer dnbr [EPSG:32749]. Remove all existing overviews tidak tercentang. Advanced Parameters dalam keadaan tertutup. Pemanggilan konsol GDAL/OGR terbaca gdaladdo, path dnbr.tif, -r nearest 2 4 8 16."}
+
+Piramidanya selebar 2.745, 1.373, 687, dan 344 piksel, dan ditulis di dalam GeoTIFF, tanpa file `.ovr` terpisah
+(ledger L35). Dalam pemeriksaan, file itu bertambah sekitar sepertiga, dari 143,1 MB menjadi 192,9 MB: setiap tingkat
+memiliki seperempat piksel tingkat sebelumnya, dan 1/4 + 1/16 + 1/64 + 1/256 kira-kira sepertiga.
+
+Nearest neighbour mempertahankan nilai dNBR yang sebenarnya di piramida: tampilan yang diperkecil menampilkan nilai
+yang memang ada, bukan rata-rata yang jatuh di antara kelas.
+
+## 6. Dari piksel ke bekas terbakar
+
+Tiga langkah mengubah piksel terbakar menjadi poligon.
+
+1. **Raster Calculator**: `"dnbr@1" >= 0.27`, output `burned.tif`, 1 untuk terbakar dan 0 untuk tidak.
+2. **Raster > Analysis > Sieve…**: **Input layer** `burned`, **Threshold** 25. Petak yang lebih kecil dari 25 piksel,
+   1 ha, mengambil nilai tetangganya. Luas terbakar berubah dari 2.635,7 menjadi 2.582,4 km² (ledger L35).
+3. **Raster > Conversion > Polygonize (Raster to Vector)…**, lalu pertahankan `DN` = 1 dan proyeksikan ulang ke
+   EPSG:9489: **10.969 bekas terbakar**, 2.582,4 km². Tiga yang terbesar berukuran 148,1, 125,3, dan 124,6 km²
+   (ledger L35).
+
+![Bekas terbakar dan kejadian kebakaran di sekitar kejadian 2139.](images/09-scars-map.png){fig-alt="Peta bekas terbakar berwarna merah di sekitar kejadian 2139, dengan hull kejadian kebakaran berwarna hitam. Bekas terbakar yang besar mengisi sebagian besar hull terbesar di tengah dan barat laut, tempat satu bekas terbakar memiliki tepi lurus. Banyak bekas terbakar yang lebih kecil terletak di luar hull mana pun, terutama di sisi timur tampilan, tempat bekas-bekas itu membentuk area bertambal-tambal dengan sedikit garis luar kejadian. Beberapa hull hanya memuat bekas terbakar kecil yang tersebar."}
+
+## 7. Dua saksi
+
+**Deteksi.** Ambil sampel `dnbr` pada deteksi VIIRS dari Bab 5, `viirs_events` (**Sample raster values**). 69.825
+deteksi jatuh pada piksel yang dipertahankan di kedua tile. Pisahkan menurut tanggal (ledger L35):
+
+| Deteksi | Jumlah | dNBR ≥ 0,10 | dNBR ≥ 0,27 | dNBR ≥ 0,44 |
+|---|---|---|---|---|
+| sampai 22 Oktober, sebelum citra kedua | 60.782 | 90,2% | 83,3% | 75,1% |
+| mulai 23 Oktober, setelah citra kedua | 9.043 | 47,0% | 15,3% | 10,2% |
+
+Baris kedua adalah kontrol. Kebakaran yang terlihat setelah citra kedua tidak mungkin meninggalkan bekas terbakar di
+citra itu, jadi 15,3% adalah laju deteksi yang jatuh pada piksel "terbakar" yang tidak mungkin berasal darinya. Sebelum
+citra itu lajunya 83,3%, lima dari enam deteksi.
+
+**Kejadian.** Ambil kejadian kebakaran Bab 6 yang dimulai pada 25 Juli atau sesudahnya, berakhir paling lambat
+22 Oktober, dan memiliki luas:
+`"first_day" >= to_date('2019-07-25') AND "last_day" <= to_date('2019-10-22') AND "km2" > 0`, 2.514 kejadian.
+**Zonal statistics** pada `burned` dengan **Count** dan **Mean**: count adalah jumlah piksel yang dipertahankan di
+dalam hull, karena piksel yang di-mask tidak memiliki nilai, dan mean adalah bagian yang terbakar. Pertahankan hull yang
+setidaknya separuhnya berada pada piksel yang dipertahankan, `"_count" * 400 / 1000000 >= 0.5 * "km2"`: 471
+(ledger L35).
+
+- 470 dari 471 (99,8%) memiliki sebagian lahan yang terbakar; 413 (87,7%) lebih dari separuhnya terbakar.
+- 57 kejadian dengan 100 deteksi atau lebih memiliki median bagian terbakar 72,7%.
+- Kejadian 2139 terbakar 53,4% dan kejadian 572 55,4%. Convex hull juga mencakup lahan di antara kebakaran, sehingga
+  kejadian yang besar jarang terbakar dari ujung ke ujung.
+
+**Bekas terbakar.** Sekarang sebaliknya: bekas terbakar mana yang memiliki deteksi di dekatnya? **Buffer** 159.669
+deteksi dari 25 Juli sampai 22 Oktober sejauh 375 m, satu piksel VIIRS di nadir (ledger L16), lalu **Extract by
+location** bekas terbakar yang beririsan dengan buffer itu (ledger L35):
+
+| Bekas terbakar | Jumlah | Dengan deteksi dalam jarak 375 m |
+|---|---|---|
+| semua | 10.969 | 2.519 (72,0% dari luas bekas terbakar) |
+| 1 km² atau lebih | 206 | 147 |
+| 10 km² atau lebih | 44 | 35 |
+
+## 8. Arti ketidaksesuaian
+
+Sebagian besar luas terbakar memiliki deteksi di dekatnya, dan sebagian besar deteksi berada di lahan terbakar. Sisanya
+adalah bagian yang menarik, dan bab ini tidak dapat menuntaskannya:
+
+- **28% luas bekas terbakar tidak memiliki deteksi dalam jarak 375 m.** Kebakaran dapat menyala saat awan atau asap
+  menutupinya ketika satelit melintas, atau di antara dua lintasan. dNBR juga naik di tempat vegetasi hilang karena
+  alasan lain, seperti pembukaan lahan atau panen. Dengan dua citra, keduanya tidak dapat dibedakan.
+- **Satu dari enam deteksi sebelum citra kedua tidak berada di bekas terbakar.** Kebakaran kecil dapat cukup panas untuk
+  terdeteksi tetapi terlalu kecil untuk banyak mengubah piksel 20 m. Piksel yang di-mask tidak dihitung, jadi ini bukan
+  karena awan.
+- **Ambang.** Pada 0,10 alih-alih 0,27, lebih banyak deteksi jatuh di lahan "terbakar", dan lebih banyak perubahan yang
+  tak terjelaskan juga menjadi "terbakar".
+
+Tidak satu pun dari hal ini merupakan kesalahan metode. Beginilah rupa dua pengukuran independen atas satu musim.
+
+## Pemeriksaan
+
+| Besaran | Nilai | Ledger |
+|---|---|---|
+| Virtual raster, dua tile | 5.490 × 10.491 piksel | L35 |
+| Piksel yang dipertahankan mask SCL | 42.789.018 (75,5%), 17.116 km² | L35 |
+| Median dNBR | 0,072 | L35 |
+| dNBR ≥ 0,27 | 2.635,7 km² | L35 |
+| Bekas terbakar setelah sieve | 10.969 poligon, 2.582,4 km² | L35 |
+| Kejadian tercakup yang lebih dari separuhnya terbakar | 413 dari 471 | L35 |
+| Luas bekas terbakar dengan deteksi dalam jarak 375 m | 72,0% | L35 |
+
+## Checkpoint
+
+Anda siap untuk Bab 10 bila semua hal ini benar:
+
+1. Enam virtual raster mendaftar 49MHS sebelum 49MHT, dan masing-masing berukuran 5.490 kali 10.491.
+2. `dnbr.tif` memiliki median mendekati 0,07; jika mendekati 0,30, offset ikut diterapkan.
+3. `dnbr.tif` memiliki piramida internal.
+4. Layer bekas terbakar memiliki sekitar 11.000 poligon dan 2.582 km².
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Median dNBR sekitar 0,30, nilai di atas 1,3 | offset -0,1 diterapkan | gunakan nilai piksel apa adanya (Bab 8, bagian 5) |
+| Di 9,8 km tempat kedua tile bertumpang tindih, dNBR mencampur kedua tile | tile didaftar dalam urutan berbeda untuk band atau tanggal yang berbeda | urutan yang sama, 49MHS lalu 49MHT, di keenamnya |
+| Raster Calculator lambat dan jaringan sibuk | kalkulator membaca setiap piksel dari dua belas file jarak jauh | unduh aset terlebih dahulu |
+| **OK** tetap abu-abu di Raster Calculator | belum ada **Output layer**, atau ekspresi tidak valid (baris di bawahnya menyebutkan yang mana) | beri file output; pilih nama band dari daftar **Raster Bands** |
+| Luas terbakar sekitar 5.600 km² | ambang 0,10 | 0,27, seperti ditetapkan di bagian 4 |
+| Peta yang diperkecil digambar lambat | tidak ada piramida | Build overviews (pyramids) |
+
+## Selanjutnya
+
+Lahan terbakar adalah separuh dari pertanyaan Bagian III. Separuh lainnya adalah asap, dan asap pergi ke mana angin
+membawanya. Bab 10 membuka angin dan hujan ERA5 tahun 2019 sebagai mesh layer.
+
+*Contains modified Copernicus Sentinel data 2019* (ledger L34).

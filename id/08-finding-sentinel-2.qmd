@@ -1,0 +1,279 @@
+---
+title: "Bab 8: Mencari Sentinel-2"
+glance:
+  build: "koneksi STAC ke Earth Search, dua scene Sentinel-2 yang cerah pada 25 Juli dan 23 Oktober 2019 di atas kejadian kebakaran terbesar, dibuka dari cloud tanpa diunduh, dan mask awan dari band klasifikasi scene-nya"
+  needs: "proyek dari Bab 7 dan koneksi internet; tanpa akun"
+  time: "sekitar 60 menit"
+  level: "lanjut"
+translated-from: 97ea1f452145
+---
+
+# Bab 8: Mencari Sentinel-2
+
+Sebuah titik panas menyatakan bahwa satelit melihat panas di sebuah piksel berukuran sekitar 375 m. Titik panas tidak
+menyatakan apa yang tersisa setelah kebakaran. Untuk itu kita memerlukan gambar permukaan bumi sebelum dan sesudahnya,
+yang cukup tajam untuk menunjukkan tepi area terbakar: Sentinel-2, dengan piksel 10 dan 20 m. Bab ini mencari
+gambar-gambar itu. Bab 9 mengukur bekas terbakar (burn scar) di dalamnya.
+
+Mencari adalah bagian yang sulit. Di atas kotak yang melingkupi Kalimantan Tengah, dari Juli sampai November 2019,
+terdapat 3.293 *scene* Sentinel-2 Level-2A (ledger L32). Sebagian besar berawan, separuhnya salinan kedua, dan tidak
+ada yang mengunduhnya hanya untuk melihat. Katalog yang dapat dicari, file yang dapat dibaca sebagian, dan sebuah band
+yang menyatakan di mana awan berada: ketiga hal itu membuat pekerjaan ini mungkin, dan QGIS 4.4 memiliki ketiganya.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menghubungkan QGIS ke katalog STAC dan mencarinya menurut tempat, waktu, dan koleksi;
+- membedakan dua salinan scene yang sama menurut baseline pemrosesannya;
+- membuka cloud-optimized GeoTIFF melalui internet dan menyebutkan berapa banyak bagiannya yang benar-benar dibaca QGIS;
+- memeriksa scale dan offset nilai reflektansi terhadap piksel, bukan hanya terhadap metadata;
+- membuat mask untuk awan dan bayangannya dengan band klasifikasi scene, dan membandingkan mask itu dengan angka
+  tutupan awan scene tersebut.
+
+## 1. Katalog yang dapat dicari
+
+STAC, SpatioTemporal Asset Catalog, adalah cara umum untuk mendeskripsikan scene satelit: setiap scene adalah sebuah
+**item** dengan footprint, tanggal, dan properti seperti tutupan awan, dan setiap file scene adalah sebuah **asset**
+dengan tautan. Item dikelompokkan dalam koleksi, **collections**. Sebuah STAC API menjawab pencarian atas koleksi-koleksi
+itu. QGIS memiliki klien STAC di Data Source Manager-nya.
+
+Kita memakai Earth Search, yang dijalankan oleh Element 84 di Amazon Web Services dan tidak memerlukan akun
+(<https://earth-search.aws.element84.com/v1>). **Layer > Data Source Manager**, halaman **STAC**, lalu **New** di bawah
+**Connections**. Beri koneksi itu **Name** `Earth Search` dan **URL** di atas. Biarkan **Authentication** pada
+**No Authentication**.
+
+![Dialog STAC Connection.](images/08-stac-connection.png){fig-alt="Dialog STAC Connection. Connection Details: Name Earth Search, URL https://earth-search.aws.element84.com/v1. Di bawah Authentication, tab Configurations menampilkan No Authentication, dengan catatan bahwa konfigurasi menyimpan kredensial terenkripsi di penyimpanan autentikasi QGIS. Kotak Referer kosong. Tombol OK dan Cancel."}
+
+**OK**, lalu **Connect**. Daftar terisi dengan item terbaru dari setiap koleksi, sepuluh sekaligus, dan baris di
+bawahnya menghitung semuanya: pada 19 Desember 2026 baris itu berbunyi "Showing: 10/145903109 total" (ledger L32).
+Angka itu bertambah setiap hari. Itulah alasan langkah berikutnya.
+
+## 2. Mencari menurut tempat, waktu, dan koleksi
+
+**Filters…** membuka **STAC Search Filters** dengan tiga grup, masing-masing diaktifkan dengan kotak centangnya:
+
+- **Spatial Extent**. Kotak kejadian 2139, kejadian kebakaran terbesar di Bab 6, di Pulang Pisau. Ketikkan ke kotak
+  extent sebagai `113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326]` (barat, timur, selatan, utara), atau pakai tombol
+  **…** di sampingnya untuk mengambil extent sebuah layer atau menggambarnya di peta.
+- **Temporal Extent**. **Start date** `2019-07-01 00:00:00`, **End date** `2019-11-30 23:59:59`.
+- **Only search within specific collections**. **Deselect all**, lalu centang **Sentinel-2 Level-2A** saja.
+
+![Filter pencarian.](images/08-stac-filters.png){fig-alt="Dialog STAC Search Filters dengan tiga grup yang tercentang. Spatial Extent: 113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326], dengan tombol untuk menggambarnya di peta. Temporal Extent: Start date 2019-07-01 00:00:00, End date 2019-11-30 23:59:59. Only search within specific collections: daftar sembilan koleksi, Copernicus DEM GLO-30 dan GLO-90, Landsat Collection 2 Level-2, NAIP, Sentinel-1 Level-1C Ground Range Detected (GRD), Sentinel-2 Collection 1 Level-2A, Sentinel-2 Level-1C, Sentinel-2 Level-2A, dan Sentinel-2 Pre-Collection 1 Level-2A; hanya Sentinel-2 Level-2A yang tercentang. Tombol Select all dan Deselect all."}
+
+Earth Search mencantumkan sembilan koleksi, dan tiga di antaranya memuat Sentinel-2 Level-2A: **Sentinel-2 Level-2A**,
+**Sentinel-2 Collection 1 Level-2A**, dan **Sentinel-2 Pre-Collection 1 Level-2A** (ledger L32). Ketiganya tidak dapat
+saling menggantikan; bagian 5 menunjukkan salah satu perbedaannya. Tutorial ini memakai **Sentinel-2 Level-2A** di
+seluruh bagiannya (`sentinel-2-l2a` di API).
+
+**OK**. Daftar kini memuat item-item di atas kotak kejadian selama musim itu.
+
+![Hasil pencarian.](images/08-stac-results.png){fig-alt="Halaman STAC di Data Source Manager. Connections: Earth Search, dengan tombol Connect, New, Edit, Remove, Load, dan Save. Di samping tombol Filters: 1/9 Collections, Spatial Extent, Temporal Range. Daftar hasil menampilkan item S2B_49MHS_20191127_2_L2A, S2B_49MHS_20191127_1_L2A, S2B_49MHS_20191127_0_L2A, S2B_49MHS_20191127_3_L2A, dan S2A_49MHS_20191122_1_L2A, masing-masing berlabel Sentinel-2 Level-2A dan COG; dua di antaranya memiliki thumbnail scene berawan yang hanya menutupi sebagian tile. Di bagian bawah: Showing: 10/64 total, dan Show footprints tercentang."}
+
+## 3. Lebih dari satu item per scene
+
+Pencarian mengembalikan 64 item di atas kotak kejadian, tetapi Sentinel-2 merekamnya pada 30 tanggal dalam lima bulan
+itu (ledger L32). Perhatikan nama-nama item:
+
+```
+S2A_49MHS_20191023_0_L2A
+S2A_49MHS_20191023_1_L2A
+```
+
+Nama itu terdiri dari satelit, tile MGRS, tanggal, nomor urut, dan level. `49MHS` adalah tile berukuran 109,8 kali
+109,8 km di zona UTM 49 Selatan. Klik kanan sebuah item dan pilih **Details…** untuk melihat propertinya: properti yang
+penting di sini adalah `s2:processing_baseline`, versi pemrosesan ESA yang menghasilkan item itu. Dari 64 item, 32
+memiliki baseline 05.00 dan 32 baseline yang lebih lama, 02.13 atau 02.12 (ledger L32).
+
+Nomor urut tidak memberi tahu mana yang mana. Pada 26 dari 30 tanggal, pasangannya adalah `_0` dengan 02.13 dan `_1`
+dengan 05.00. Pada dua tanggal ada empat item, `_0` dan `_1` dengan 02.13 serta `_2` dan `_3` dengan 05.00, karena tile
+itu dipotong menjadi dua bagian dengan bagian kosong yang berbeda: pada 13 Oktober 2019, `_2` memiliki 51,2% piksel
+tanpa data dan `_3` 30,9%. Di seluruh kotak provinsi, 3.293 item itu termasuk dalam 1.564 pasangan tile dan tanggal,
+dan salah satunya hanya memiliki satu item, `_0`, dengan baseline 05.00 (ledger L32). Jadi filterlah menurut properti,
+bukan menurut nama.
+
+Baseline 05.00 adalah pemrosesan ulang arsip oleh ESA dari Juli 2015 sampai Desember 2021 dengan perbaikan dari
+baseline-baseline berikutnya, di antaranya radiometri yang diselaraskan antara Sentinel-2A dan 2B serta format produk
+baru dengan offset radiometrik ([SentiWiki, S2 Processing](https://sentiwiki.copernicus.eu/web/s2-processing)). Pakai
+item dengan baseline 05.00, dan hanya itu: mencampur baseline berarti membandingkan piksel yang diproses dengan dua
+cara berbeda.
+
+![Detail satu item.](images/08-stac-details.png){fig-alt="Jendela STAC Object Details untuk item S2B_49MHS_20191127_2_L2A. Item: id, stac_version 1.0.0, collection sentinel-2-l2a. Extensions: skema projection, eo, raster, mgrs, view, grid, dan processing. Geometry: sebuah poligon dalam WKT. Bounding Box: 113.699,-3.703 sampai 114.688,-3.097. Properties memuat antara lain constellation sentinel-2, created 2023-10-31, datetime 2019-11-27T02:48:46, earthsearch:boa_offset_applied true, earthsearch:s3_path s3://sentinel-cogs/sentinel-s2-l2a-cogs/49/M/HS/2019/11/S2B_49MHS_20191127_2_L2A, eo:cloud_cover 35.434127, grid:code MGRS-49MHS, mgrs:grid_square HS, dan mgrs:latitude_band M."}
+
+Menu item juga memiliki **Zoom to Item**, **Pan to Item**, **Add Layer**, dan **Download Assets…**. **Show footprints**
+tercentang secara bawaan.
+
+**Tutupan awan bukan filter.** Dialog filter memiliki tempat, waktu, dan koleksi, bukan awan. Properti
+`eo:cloud_cover` ada di detail setiap item, tetapi membaca 32 detail satu per satu memakan waktu. STAC API sendiri
+menerima kueri atas properti apa pun; dialog itu tidak menyediakannya. Di **Python Console** (**Plugins > Python
+Console**), kode ini mengajukan pertanyaan yang sama dengan batas awan, hanya dengan pustaka standar:
+
+```python
+import json, urllib.request
+body = {"collections": ["sentinel-2-l2a"],
+        "bbox": [113.9947, -3.2229, 114.1170, -3.0145],
+        "datetime": "2019-07-01T00:00:00Z/2019-11-30T23:59:59Z",
+        "query": {"eo:cloud_cover": {"lt": 10}, "s2:processing_baseline": {"eq": "05.00"}},
+        "limit": 100}
+req = urllib.request.Request("https://earth-search.aws.element84.com/v1/search",
+                             json.dumps(body).encode(), {"Content-Type": "application/json"})
+for item in json.load(urllib.request.urlopen(req))["features"]:
+    print(item["id"], round(item["properties"]["eo:cloud_cover"], 1))
+```
+
+Empat item dengan baseline 05.00 di atas kotak kejadian memiliki awan kurang dari 10%: 5 Juli (2,7%), 25 Juli (1,4%),
+14 Agustus (4,9%), dan 23 Oktober (3,6%) (ledger L32). Tidak ada satu pun antara pertengahan Agustus dan akhir Oktober,
+bulan-bulan dengan kebakaran dan asap terbanyak. Bab 9 membandingkan **25 Juli**, sebelum sebagian besar musim, dengan
+**23 Oktober**, setelah sebagian besar musim berlalu.
+
+Kotak kejadian terletak di tile `49MHS`. Tile di sebelah utaranya, `49MHT`, mencakup daratan sampai Palangkaraya dan
+kejadian 572, kejadian dengan garis luar terbesar di Bab 6. Kedua tile direkam pada kedua tanggal, masing-masing dalam
+satu bagian (`s2:nodata_pixel_percentage` 0). Keempat item ini adalah scene Bab 8 dan 9:
+
+| Item | Tutupan awan |
+|---|---|
+| `S2A_49MHS_20190725_1_L2A` | 1,36% |
+| `S2A_49MHT_20190725_1_L2A` | 0,44% |
+| `S2A_49MHS_20191023_1_L2A` | 3,55% |
+| `S2A_49MHT_20191023_1_L2A` | 7,82% |
+
+## 4. Membaca sebagian file
+
+Setiap band sebuah item adalah file tersendiri, sebuah cloud-optimized GeoTIFF (COG). Pikselnya disimpan dalam tile
+berukuran 512 kali 512, dan file itu menyertakan salinan dirinya yang lebih kecil, *overview*, dengan lebar 2.745, 1.373,
+687, dan 344 piksel (ledger L32). Program yang menginginkan satu sudut, atau seluruh tile pada resolusi rendah, hanya
+meminta byte-byte itu dari server.
+
+Alamat sebuah asset ada di detail item. Untuk band SWIR 12 tanggal 23 Oktober:
+
+```
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/49/M/HS/2019/10/S2A_49MHS_20191023_1_L2A/B12.tif
+```
+
+**Layer > Add Layer > Add Raster Layer…**, **Source Type** **Protocol: HTTP(S), cloud, etc.**, **Type**
+**HTTP/HTTPS/FTP**, alamatnya di **URI**, **Add**. Atau klik kanan item di halaman STAC dan pilih **Add Layer**. Dengan
+cara mana pun, layer langsung muncul, padahal file-nya berukuran 53,3 MB (53.315.993 byte). Diukur dengan GDAL,
+pustaka di balik QGIS (ledger L32):
+
+| Yang dibaca | Byte yang diunduh | Porsi dari file |
+|---|---|---|
+| Membuka file (header-nya) | 32.768 | 0,1% |
+| Seluruh tile pada overview terkecil, 344 kali 344 | 147.456 | 0,3% |
+| Kotak kejadian pada resolusi penuh, 684 kali 1.157 piksel (13,7 kali 23,1 km) | 2.221.176 | 4,2% |
+
+QGIS menggambar apa yang dibutuhkan peta, pada overview yang sesuai dengan tingkat zoom. Saat diperkecil ke seluruh
+provinsi, QGIS membaca beberapa ratus kilobyte per file; saat diperbesar ke kejadian, beberapa megabyte.
+
+Citra warna asli dari item yang sama, asset `visual` (file `TCI.tif`), menunjukkan apa yang akan diukur Bab 9.
+
+![Citra warna asli 23 Oktober 2019 di atas kejadian 2139.](images/08-cog-map.png){fig-alt="Citra warna asli 23 Oktober 2019 di sekitar kejadian 2139, dengan garis luar kejadian kebakaran berwarna oranye. Hutan hijau dan petak-petak perkebunan mengelilingi bidang-bidang besar tanah terbakar berwarna cokelat gelap di dalam hull kejadian. Asap tipis melayang di atas bagian tengah, sederet awan putih kecil dengan bayangan gelap melintasi barat daya, dan sungai cokelat yang lebar berkelok dari utara ke selatan di sisi timur."}
+
+## 5. Arti nilai sebuah piksel
+
+Piksel B12 berupa bilangan bulat, misalnya 1.436, median di atas kotak kejadian pada 23 Oktober (ledger L32). Detail
+item memberi, untuk setiap band, `scale` 0.0001 dan `offset` -0.1, sehingga aturannya seharusnya:
+
+```
+reflectance = DN × 0.0001 - 0.1
+```
+
+Periksa itu terhadap sesuatu yang jawabannya Anda ketahui. Air hampir tidak memantulkan apa pun pada inframerah
+gelombang pendek. Pada 25 Juli, piksel yang disebut air oleh klasifikasi scene (kelas 6, bagian berikutnya) memiliki
+nilai B12 median 116 di kedua tile (ledger L33). Dengan offset, nilainya 116 × 0,0001 - 0,1 = **-0,088**, reflektansi
+negatif, yang tidak mungkin. Tanpa offset, **0,012**, kira-kira nilai yang seharusnya diberikan air. Dan 99,8% piksel
+air memiliki nilai di bawah 1.000, yang semuanya akan negatif dengan offset (ledger L33).
+
+Jadi di koleksi ini offset sudah dikeluarkan dari piksel, apa pun yang dinyatakan field `offset`. Item itu memiliki
+properti yang mengisyaratkannya, `earthsearch:boa_offset_applied: true`. Scene yang sama di koleksi
+**Sentinel-2 Collection 1 Level-2A** memberi median 1.116 untuk air yang sama, dengan offset masih di dalamnya, dan file
+itu menyatakan scale dan offset di header-nya sendiri (ledger L32). Dua salinan satu scene, dua pengodean.
+
+Pelajarannya bukan aturan yang satu ini; koleksi diproses ulang dan konvensi berubah. Pelajarannya adalah ujinya:
+sebelum menghitung apa pun dari reflektansi, temukan permukaan yang nilainya Anda ketahui, lalu lihat.
+
+## 6. Awan dari band klasifikasi scene
+
+Setiap item Level-2A memiliki band `scl`, scene classification layer, pada 20 m. Setiap piksel memuat satu kelas
+([SentiWiki, S2 Processing, Table 3](https://sentiwiki.copernicus.eu/web/s2-processing)):
+
+| Nilai | Kelas | Nilai | Kelas |
+|---|---|---|---|
+| 0 | tanpa data | 6 | air |
+| 1 | jenuh atau cacat | 7 | tidak terklasifikasi |
+| 2 | bayangan jatuhan | 8 | awan, probabilitas sedang |
+| 3 | bayangan awan | 9 | awan, probabilitas tinggi |
+| 4 | vegetasi | 10 | sirus tipis |
+| 5 | tidak bervegetasi | 11 | salju atau es |
+
+Tambahkan `SCL.tif` dari item yang sama dengan cara yang sama seperti B12. **Layer Properties > Symbology**,
+**Render type** **Paletted/Unique values**, **Classify**, lalu beri kelas-kelas itu nama dan warna.
+
+![Klasifikasi scene 23 Oktober 2019.](images/08-scl-map.png){fig-alt="Scene classification layer 23 Oktober 2019 di atas area yang sama, dengan garis luar kejadian kebakaran berwarna oranye. Sebagian besar permukaan adalah kelas 4 vegetasi berwarna hijau; bidang-bidang besar kelas 5 tidak bervegetasi berwarna cokelat muda terletak di dalam hull kejadian, tempat citra warna asli menunjukkan tanah terbakar. Sungai adalah kelas 6 air berwarna biru. Awan berwarna putih dan abu-abu dengan bayangan awan berwarna cokelat melintang di barat daya, dan sebidang sirus tipis berwarna biru muda terletak di timur laut. Legenda mencantumkan kelas 1 saturated or defective sampai 11 snow."}
+
+Bagaimana perbandingannya dengan `eo:cloud_cover` item? Dengan menghitung kelas-kelas di setiap tile secara utuh
+(ledger L32):
+
+| Item | SCL 8 + 9 + 10 | `eo:cloud_cover` | SCL 3, bayangan awan | Dipertahankan oleh mask 4, 5, 6 |
+|---|---|---|---|---|
+| `49MHS`, 25 Juli | 1,358% | 1,358% | 1,53% | 96,39% |
+| `49MHS`, 23 Oktober | 3,553% | 3,553% | 1,01% | 94,60% |
+| `49MHT`, 25 Juli | 0,443% | 0,443% | 0,46% | 98,90% |
+| `49MHT`, 23 Oktober | 7,819% | 7,819% | 1,99% | 89,28% |
+
+Tutupan awan item tepat sama dengan porsi tiga kelas awan SCL, sampai tiga desimal, pada keempatnya. Angka itu tidak
+mencakup bayangan awan, yang merusak piksel sama parahnya. Mask yang dibangun dari SCL dapat membuangnya juga. Untuk
+bekas terbakar di Bab 9, piksel harus cerah pada kedua tanggal, dan berupa daratan, sehingga mask mempertahankan kelas
+4 dan 5 pada keduanya.
+
+Mask adalah satu ekspresi di **Raster > Raster Calculator…** pada kedua layer SCL, di sini bernama `SCL_0725` dan
+`SCL_1023`:
+
+```
+( "SCL_0725@1" = 4 OR "SCL_0725@1" = 5 ) AND ( "SCL_1023@1" = 4 OR "SCL_1023@1" = 5 )
+```
+
+Ekspresi itu memberi 1 di tempat kedua tanggal berupa daratan cerah dan 0 di tempat lain. Bab 9 membangunnya di atas
+kedua tile sekaligus.
+
+## 7. Pemeriksaan: katalog dibandingkan dengan piksel
+
+Dua jawaban independen atas "seberapa berawan scene ini" sesuai: `eo:cloud_cover` dari katalog dan hitungan kita
+sendiri atas kelas-kelas SCL, sampai tiga desimal. Dua jawaban atas "apa arti nilai sebuah piksel" tidak sesuai:
+`offset` item dan reflektansi air. Pemeriksaan pertama memberi tahu bahwa angka awan katalog dapat dipercaya untuk
+memilih scene. Pemeriksaan kedua memberi tahu bahwa metadata saja tidak dapat dipercaya untuk menghitung dengan piksel.
+
+| Besaran | Nilai | Ledger |
+|---|---|---|
+| Item di atas kotak provinsi, Jul sampai Nov 2019 (semua, awan < 30%, awan < 10%) | 3.293, 593, 147 | L32 |
+| Item di atas kotak kejadian, baseline 05.00 | 32 dari 64 | L32 |
+| Byte yang dibaca untuk kotak kejadian pada 20 m dari satu file band | 2.221.176 dari 53.315.993 | L32 |
+| DN median B12 untuk air, 25 Juli, dua tile | 116 | L33 |
+| Porsi awan SCL dibandingkan dengan `eo:cloud_cover` | sama pada 4 dari 4 | L32 |
+
+## Checkpoint
+
+Anda siap untuk Bab 9 bila semua hal ini benar:
+
+1. Halaman STAC memiliki koneksi `Earth Search`, dan pencarian di atas kotak kejadian, Juli sampai November 2019, di
+   **Sentinel-2 Level-2A**, menampilkan item.
+2. Anda dapat menemukan baseline sebuah item di detailnya, dan Anda memilih menurut baseline itu, bukan menurut nomor
+   urut.
+3. B12 dan SCL dari `S2A_49MHS_20191023_1_L2A` terbuka di QGIS dari alamat web-nya.
+4. Anda dapat menjelaskan mengapa `DN × 0.0001`, bukan `DN × 0.0001 - 0.1`, yang memberi reflektansi di koleksi ini.
+
+Data Sentinel-2 bebas dan terbuka berdasarkan hukum Uni Eropa; apa pun yang Anda publikasikan dari data itu harus
+memuat pemberitahuan "Contains modified Copernicus Sentinel data 2019" (ledger L34).
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Hitungan hasil mencapai ratusan juta | tidak ada filter yang diaktifkan | centang kotak grup di **Filters…** |
+| Pencarian mengabaikan kotak Anda | kotak extent dibiarkan kosong, sehingga permintaan tidak memiliki kotak yang dapat dipakai | ketik keempat angka dengan `[EPSG:4326]`, atau pakai **…** |
+| Setiap scene muncul dua atau empat kali | item dari dua baseline pemrosesan, sebagian dipotong menjadi dua bagian | pertahankan `s2:processing_baseline` 05.00 |
+| Air memiliki reflektansi negatif | `offset` item diterapkan pada piksel yang sudah tidak memuatnya | `DN × 0.0001` di `sentinel-2-l2a` |
+| Layer jarak jauh lambat pada zoom penuh | banyak tile pada resolusi penuh | perkecil tampilan, atau bekerja pada extent yang lebih kecil |
+| Awan masih tersisa setelah mask | `eo:cloud_cover` dan mask memperlakukan bayangan dan kabut secara berbeda | buang juga SCL 3; lihat citra warna asli |
+
+## Selanjutnya
+
+Bab 9 mengambil kedua tanggal, kedua tile, dan mengukur apa yang terbakar di antara keduanya: dNBR dari band 8A dan 12,
+ambang batas yang dinyatakan sebelumnya, virtual raster untuk memperlakukan dua tile sebagai satu, piramida untuk menggambarnya dengan cepat, dan perbandingan bekas terbakar dengan kejadian kebakaran.

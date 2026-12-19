@@ -1,0 +1,256 @@
+---
+title: "Bab 16: Tile untuk web"
+glance:
+  build: "musim 2019 sebagai tile web: sebuah folder berisi tile PNG beserta halaman Leaflet, tile yang sama dalam satu file MBTiles, dan tile vektor kabupaten, kejadian kebakaran, dan deteksi, masing-masing layer dengan rentang zoom-nya sendiri; setiap jumlah tile diperiksa terhadap rumus untuk extent dan tingkat zoom-nya"
+  needs: "output skrip fire season untuk Juli sampai November (Bab 13)"
+  time: "sekitar 90 menit"
+  level: "lanjut"
+translated-from: f2ee9bfde857
+---
+
+# Bab 16: Tile untuk web
+
+Bagian V menanyakan siapa lagi yang dapat memakai hasil kerja ini, dan apa yang tidak dapat dikatakannya. Buletin
+Bab 15 adalah halaman bagi orang yang membaca halaman. Peta web memungkinkan pembaca menggeser dan melakukan zoom, dan
+peta web digambar dari **tile**: gambar persegi, atau persegi berisi data, yang dipotong pada tingkat-tingkat zoom
+yang tetap, sehingga peramban hanya mengunduh persegi yang ditampilkannya. QGIS menulis kedua jenisnya sendiri, tanpa
+server: **tile raster**, yaitu gambar peta seperti yang digambar QGIS, dan **tile vektor**, yaitu fitur-fiturnya
+sendiri, yang diberi gaya oleh peramban.
+
+Tile berlipat ganda. Setiap tingkat zoom memiliki empat kali lebih banyak tile daripada tingkat sebelumnya, dan
+provinsi yang muat dalam empat tile pada zoom 5 memerlukan 46.566 tile pada zoom 14. Bab ini menghitung jumlahnya
+sebelum membuat apa pun, dan memeriksa setiap output terhadap angka itu.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menghitung tile mana yang menutupi sebuah extent pada suatu tingkat zoom, dan berapa jumlahnya, dengan sebuah
+  ekspresi;
+- membuat tile raster XYZ ke sebuah folder beserta halaman Leaflet, dan ke satu file MBTiles;
+- membaca file MBTiles sebagai basis data, karena memang itulah file tersebut, dan mengetahui mengapa baris-barisnya
+  dinomori terbalik;
+- menulis tile vektor dengan rentang zoom untuk setiap layer, dan melihat mengapa jumlahnya lebih sedikit daripada
+  rumus;
+- membuka kembali tile di QGIS dan memeriksa apa yang ditulis.
+
+## 1. Tile, tingkat zoom, dan sebuah rumus
+
+Tile web memakai Web Mercator, EPSG:3857. Pada zoom 0 seluruh bumi adalah satu tile berukuran 256 × 256 piksel; pada
+zoom *z* bumi menjadi 2^*z* × 2^*z* tile, dan sebuah tile dinamai menurut zoom-nya dan dua angka, *x* yang dihitung
+dari barat dan *y* yang dihitung dari utara, yaitu `{z}/{x}/{y}.png` pada sebuah alamat tile (ledger L47). Wiki
+OpenStreetMap memberikan nomor tile yang memuat sebuah titik (ledger L47):
+
+- *n* = 2^*z*
+- *x* = *n* × (lon + 180) / 360
+- *y* = *n* × (1 − ln(tan(lat) + sec(lat)) / π) / 2
+
+masing-masing dibulatkan ke bawah. Tile yang menutupi sebuah extent membentang dari *x* tepi baratnya sampai *x* tepi
+timurnya, dan dari *y* tepi utaranya sampai *y* tepi selatannya.
+
+Cobalah di kotak ekspresi mana pun, misalnya pratinjau Field Calculator, dengan extent kabupaten dalam EPSG:4326,
+110,7326 sampai 115,8494 BT dan 3,5427 LS sampai 0,7910 LU (ledger L21), pada zoom 11:
+
+```
+floor((110.7326 + 180) / 360 * 2^11)
+floor((115.8494 + 180) / 360 * 2^11)
+floor((1 - ln(tan(radians(0.7910)) + 1 / cos(radians(0.7910))) / pi()) / 2 * 2^11)
+floor((1 - ln(tan(radians(-3.5427)) + 1 / cos(radians(-3.5427))) / pi()) / 2 * 2^11)
+```
+
+Pratinjaunya adalah 1653, 1683, 1019, dan 1044: 31 kolom dan 26 baris, 806 tile (ledger L46). Hal yang sama untuk
+setiap zoom:
+
+| Zoom | Kolom × baris | Tile | Lebar tile di khatulistiwa |
+|---|---|---|---|
+| 5 | 2 × 2 | 4 | 1.252 km |
+| 6 | 2 × 2 | 4 | 626 km |
+| 7 | 3 × 3 | 9 | 313 km |
+| 8 | 5 × 4 | 20 | 157 km |
+| 9 | 8 × 8 | 64 | 78 km |
+| 10 | 16 × 14 | 224 | 39 km |
+| 11 | 31 × 26 | 806 | 19,6 km |
+| 12 | 60 × 51 | 3.060 | 9,8 km |
+| 13 | 118 × 100 | 11.800 | 4,9 km |
+| 14 | 234 × 199 | 46.566 | 2,4 km |
+
+Zoom 5 sampai 11 bersama-sama berjumlah 1.131 tile; zoom 0 sampai 14, 62.568 (ledger L46). Setiap langkah turun di
+tabel kira-kira melipatempatkan jumlahnya, begitu pula waktu dan ruang disk yang diperlukan. Kejadian kebakaran Bab 6
+memiliki outline dengan luas median 0,45 km² (ledger L30), selebar sekitar sembilan piksel pada zoom 11, tempat satu
+piksel berukuran 76 m. Bab ini menghentikan tile raster pada zoom 11 dan tile vektor pada zoom 12.
+
+## 2. Peta untuk web
+
+Tile raster adalah gambar peta, jadi petanya dibuat lebih dulu. Di proyek baru, tambahkan dari bawah ke atas:
+
+- `kalteng_peat_cifor.tif`, **Paletted/Unique values** dengan satu kelas, nilai 1, berwarna krem muda;
+- `kabupaten`, tanpa isian, dengan outline abu-abu, diberi label `kabupaten` dengan buffer putih;
+- `events_off_peat` dan `events_on_peat` dari Bab 13 (Juli sampai November), dengan isian oranye dan cokelat.
+
+Algoritme tile menggambar **semua layer yang terlihat** di proyek (ledger L46). Sembunyikan sebuah layer, maka layer
+itu tidak ada di tile. Simpan proyek sebagai `season_web.qgz`.
+
+## 3. Tile raster dalam sebuah folder
+
+**Processing Toolbox > Raster tools > Generate XYZ tiles (Directory)**:
+
+- **Extent**: **Calculate from Layer > kabupaten**;
+- **Minimum zoom** 5, **Maximum zoom** 11;
+- **Background color** transparan (bawaan), **Tile format** PNG, **Tile width** dan **Tile height** 256;
+- **Output directory** `kalteng/web/xyz`, **Output HTML (Leaflet)** `kalteng/web/season.html`;
+- di bawah **Advanced Parameters**, **Leaflet HTML output title** `Fire season 2019, Kalimantan Tengah` dan
+  **Leaflet HTML output attribution** berisi sumber-sumbernya (bagian 7).
+
+![Dialog Generate XYZ tiles (Directory).](images/16-dialog.png){fig-alt="Dialog Generate XYZ tiles (Directory). Extent: kotak kabupaten dalam EPSG:4326, dari 110,7326 sampai 115,8494 bujur timur dan 3,5427 lintang selatan sampai 0,7910 lintang utara. Minimum zoom 5, Maximum zoom 11. Background color: transparan. Tile format PNG, Tile width 256, Tile height 256, dan di bawahnya Use inverted tile Y axis (TMS convention), tidak dicentang. Di kanan, bantuan: algoritme ini membuat tile raster XYZ dari proyek saat ini, menggambar semua layer peta yang terlihat ke dalamnya di seluruh extent dan rentang zoom, dan dapat menulis halaman HTML Leaflet untuk melihat pratinjaunya."}
+
+Proses ini berjalan dalam 6,3 sampai 6,5 detik di sini dan menulis 1.131 file PNG, 7,3 MB, dalam satu folder per zoom,
+`5` sampai `11`, masing-masing dengan satu folder per kolom (ledger L46). Hitung file di setiap folder zoom: jumlahnya
+adalah angka-angka tabel di bagian 1, zoom demi zoom.
+
+**Skip empty tiles**, di bawah **Advanced Parameters**, tidak menyertakan tile yang tidak memuat gambar apa pun.
+Dengan opsi itu, 1.074 file pada satu proses dan 1.070 pada proses lain, seluruh selisihnya pada zoom 9 sampai 11;
+tanpa opsi itu jumlahnya 1.131 pada kedua proses (ledger L46). Browser tidak menampilkan apa pun di tempat sebuah tile
+tidak ada, sehingga petanya terlihat sama.
+
+### Halaman Leaflet
+
+File HTML-nya adalah halaman web yang lengkap: halaman itu memuat Leaflet 1.9.4 dari `unpkg.com`, memusatkan peta pada
+provinsi pada zoom 8, mengizinkan zoom 5 sampai 11, dan menampilkan atribusi di sudut (ledger L46). Buka di peramban:
+
+![Tile di halaman Leaflet yang ditulis QGIS.](images/16-leaflet.png){fig-alt="Halaman web yang dipenuhi peta pada zoom 8: kabupaten-kabupaten Kalimantan Tengah dengan outline abu-abu gelap beserta namanya, gambut berwarna cokelat muda, kejadian kebakaran di luar gambut berwarna oranye dan di gambut berwarna cokelat, sebagian besar di selatan, di Kotawaringin Timur, Pulang Pisau, dan Kapuas. Tombol zoom, plus dan minus, di kiri atas. Di kanan bawah atribusinya: Fire events from NASA FIRMS VIIRS; peat CIFOR (CC BY 4.0); boundaries BIG. Barito Utara, Barito Selatan, dan Barito Timur masing-masing muncul dua kali."}
+
+Beberapa nama muncul dua kali, di antaranya Barito Utara, Barito Selatan, dan Barito Timur (gambar di atas). Pada tile
+raster, label adalah bagian dari gambar: letaknya ditentukan saat tile dibuat, dan peramban tidak dapat memindahkannya.
+
+Satu baris di dalamnya perlu diubah sebelum halaman itu dibawa ke tempat lain. Alamat tile-nya adalah path lengkap di
+komputer ini, `file:///C:/.../xyz/{z}/{x}/{y}.png` (ledger L46), sehingga di komputer lain petanya kosong. Jadikan
+relatif, `xyz/{z}/{x}/{y}.png`, lalu salin halaman itu dan folder `xyz` berdampingan ke server web mana pun. Tidak ada
+lagi yang diperlukan: server hanya membagikan file.
+
+## 4. Tile raster dalam satu file
+
+Seribu file kecil lambat disalin dan merepotkan untuk dikirim. **Generate XYZ tiles (MBTiles)** menerima parameter
+yang sama dan menulis satu file, `season.mbtiles`: 8,0 MB, dalam 1,5 sampai 1,6 detik (ledger L46).
+
+MBTiles adalah SQLite, sehingga alat SQLite apa pun dapat membacanya; pemeriksaan di bab ini memakai `sqlite3` dari
+Python. File ini memiliki dua tabel (ledger L46):
+
+- `tiles`, satu baris per tile: `zoom_level`, `tile_column`, `tile_row`, `tile_data` (PNG-nya sendiri). Per zoom,
+  jumlah barisnya adalah angka-angka bagian 1, seluruhnya 1.131;
+- `metadata`, nama dan nilai: `format` png, `minzoom` 5, `maxzoom` 11, `bounds` dari extent, dan `name`.
+
+Baris-barisnya terbalik. Spesifikasi MBTiles menomori baris dengan cara TMS, dari selatan, sehingga baris tile *y*
+adalah 2^*z* − 1 − *y* (ledger L47). Tile di tengah provinsi pada zoom 11, `11/1668/1031.png` di folder, adalah baris
+dengan `tile_column` 1668 dan `tile_row` 1016, bukan 1031 (ledger L46). Program yang membaca file itu secara manual
+dan melupakan hal ini menampilkan peta dengan tile-tile di baris yang salah.
+
+QGIS membuka `season.mbtiles` melalui GDAL: seret file itu ke peta, atau pakai **Layer > Add Layer > Add Raster
+Layer…**. File itu adalah satu raster berukuran 7.451 kali 6.315 piksel dengan empat band, dalam EPSG:3857
+(ledger L46).
+
+## 5. Tile vektor
+
+Tile raster adalah gambar: pembaca tidak dapat mengklik sebuah kejadian dan menanyakan kapan kejadian itu dimulai.
+**Tile vektor** memuat fitur-fitur yang jatuh di dalam tile itu, beserta atributnya. Browser yang menggambarnya,
+sehingga tile yang sama dapat diberi gaya dengan banyak cara.
+
+**Processing Toolbox > Vector tiles > Write Vector Tiles (MBTiles)**:
+
+- **Input layers**: klik **…**. Sebuah panel mendaftar layer-layer proyek; centang empat layer dan beri masing-masing,
+  dengan **Configure Layer…**, rentang zoom-nya dan nama yang akan dimilikinya di dalam tile: `kabupaten` 4 sampai 12,
+  `events_on_peat` dan `events_off_peat` 6 sampai 12, serta 181.386 deteksi Bab 13 sebagai `detections`, 10 sampai 12;
+- **Minimum zoom level** 4, **Maximum zoom level** 12; **Extent** dari `kabupaten`;
+- **Metadata: Name** dan **Metadata: Attribution**.
+
+![Layer-layer Write Vector Tiles, masing-masing dengan rentang zoom-nya sendiri.](images/16-writer.png){fig-alt="Panel Input layers dari Write Vector Tiles (MBTiles), yang dibuka dari dialog, dengan panah kembali di bagian atasnya. Empat layer dicentang: kabupaten [zoom 4...12] [name: kabupaten], events on peat [zoom 6...12] [name: events_on_peat], events off peat [zoom 6...12] [name: events_off_peat], dan detections with peat [zoom 10...12] [name: detections]. Di samping daftar ada tombol Select All, Clear Selection, Toggle Selection, Configure Layer…, Copy Layer, dan OK. Di kanan, bantuan: algoritme ini mengekspor satu atau lebih layer vektor ke tile vektor, format yang dibuat untuk penggambaran peta yang cepat dan ukuran data yang kecil."}
+
+Proses ini memakan waktu 98 sampai 117 detik dalam dua proses dan menulis 41,3 MB (ledger L46). Hitung tile per zoom:
+
+| Zoom | Tile vektor | Rumus |
+|---|---|---|
+| 4 | 4 | 4 |
+| 6 | 3 | 4 |
+| 8 | 17 | 20 |
+| 10 | 140 | 224 |
+| 11 | 488 | 806 |
+| 12 | 1.789 | 3.060 |
+
+Tile vektor hanya ditulis di tempat yang memiliki fitur, sehingga jumlahnya di bawah rumus, dan makin jauh di bawahnya
+makin dalam zoom-nya. Rentang zoom setiap layer dipertahankan: tile di bawah zoom 10 tidak memuat deteksi
+(ledger L46).
+
+Deteksilah yang membuat file ini besar. Bila ditulis sendirian, pada zoom 10 sampai 12, deteksi berukuran 38,0 MB
+dalam 76 detik, dari 41,3 MB tadi (ledger L46). Satu titik per deteksi pada zoom 12 adalah pilihan yang perlu
+dipikirkan dua kali: untuk peta web musim ini, kejadian-kejadiannya mungkin sudah cukup.
+
+**Tile mana yang memuat deteksi?** Hitung dari titik-titiknya: transformasikan setiap deteksi ke EPSG:3857 dan
+terapkan rumusnya. Pada zoom 12 titik-titik itu jatuh di 1.274 tile, tetapi algoritme penulisnya menulis 1.327
+(ledger L46). Selisihnya adalah sebuah margin: tile vektor juga mengambil fitur yang berada tepat di luar tepinya.
+Hitung tile yang perseginya, bila diperlebar 1/16 tile di setiap sisi, memuat sebuah titik: tepat 1.327 pada zoom 12;
+pada zoom 10 dan 11 kedua hitungan berselisih satu tile (ledger L46).
+
+### Membukanya di QGIS
+
+Seret `season_vector.mbtiles` ke peta, atau pakai **Layer > Add Layer > Add Vector Tile Layer…**. QGIS membaca rentang
+zoom-nya, 4 sampai 12, dari file itu. Gaya pertamanya memiliki tiga aturan, **Polygons**, **Lines**, dan **Points**,
+tanpa nama layer, sehingga setiap layer di dalam tile digambar dengan satu warna (ledger L46). Nama-nama yang
+diberikan di algoritme penulis itulah yang dipakai sebuah gaya. Di **Layer Properties > Symbology** setiap aturan
+memiliki kolom **Layer**, yaitu nama layer di dalam tile yang digambarnya; gambar di bawah memiliki satu aturan untuk
+masing-masing `kabupaten`, `events_on_peat`, `events_off_peat`, dan `detections`, masing-masing dengan simbolnya
+sendiri. **Min. Zoom**, **Max. Zoom**, dan **Filter** mempersempit sebuah aturan lebih jauh.
+
+![Simbologi layer tile vektor: satu aturan per layer di dalam tile, dicocokkan dengan nama yang diberikan di algoritme penulis.](images/16-style.png){fig-alt="Halaman Symbology di Layer Properties untuk season_vector. Tabel empat aturan dengan kolom Label, Layer, Min. Zoom, Max. Zoom, dan Filter: kabupaten dengan simbol putih pada layer kabupaten, events on peat berwarna cokelat pada events_on_peat, events off peat berwarna oranye pada events_off_peat, dan detections dengan titik kecil pada detections; kolom-kolom zoom kosong dan setiap filter berbunyi (no filter). Di bawahnya ada tombol untuk menambah, menghapus, dan mengedit aturan serta teks Current zoom: 10, lalu Layer Rendering dengan Opacity 100.0% dan Blending mode Normal."}
+
+![Tile vektor di QGIS: deteksi, kejadian, dan kabupaten, diberi gaya per layer.](images/16-vector.png){fig-alt="Jendela QGIS pada skala 1:339.780 dalam EPSG:3857, dengan layer season_vector di atas raster gambut; layer-layer lain dimatikan. Gambut mengisi sebagian besar peta dengan warna cokelat muda dan celah-celah putih. Kejadian kebakaran di gambut digambar berwarna cokelat dan yang di luar gambut berwarna oranye, berupa poligon-poligon besar di kiri atas, di tengah, dan di sepanjang sisi kanan, yang tertutup titik-titik kecil berwarna ungu, yaitu deteksi. Garis abu-abu gelap adalah batas kabupaten."}
+
+Ada satu hal yang salah di QGIS 4.4. Tile memuat nama-nama yang diberikan di algoritme penulis: `kabupaten`,
+`events_on_peat`, `events_off_peat`, `detections`. Baris `json` di tabel `metadata`, yang menurut spesifikasi MBTiles
+mendaftar setiap layer menurut ID-nya (ledger L47), malah menamai layer-layer itu dengan nama yang dimiliki layer
+tersebut di proyek QGIS: `events on peat`, dan untuk deteksi `detections_with_peat_province`, nama layernya dalam
+pemeriksaan bab ini (ledger L46). Peta web yang membangun gayanya dari metadata akan mencari layer yang tidak ada di
+dalam tile. Beri layer QGIS nama yang Anda inginkan di dalam tile sebelum menuliskannya, maka keduanya akan sama.
+
+## 6. Pemeriksaan: tile dibandingkan dengan rumus
+
+| Output | Zoom | Ditulis | Rumus | Ledger |
+|---|---|---|---|---|
+| Directory, semua tile | 5 sampai 11 | 1.131 file, sama pada setiap zoom | 1.131 | L46 |
+| Directory, Skip empty tiles | 5 sampai 11 | 1.074 dan 1.070 dalam dua proses | 1.131 | L46 |
+| MBTiles | 5 sampai 11 | 1.131 baris, sama pada setiap zoom | 1.131 | L46 |
+| Tile vektor, deteksi saja | 12 | 1.327 | 1.274 yang memuat titik; 1.327 dengan margin 1/16 | L46 |
+
+Hitungan yang dikerjakan sebelum proses, dan hitungan yang sama yang dibaca dari apa yang ditulis proses itu: bila
+keduanya tidak sama, extent atau rentang zoom-nya bukan seperti yang Anda kira.
+
+## 7. Kredit di peta
+
+Peta web berpindah tangan tanpa bab yang menyertainya, jadi kreditnya diletakkan di peta. Leaflet menampilkan atribusi
+layer tile di sudut; tile vektor menyimpannya di metadatanya. Sumber-sumber peta ini memintanya: FIRMS meminta pengakuan
+atas Fire Information for Resource Management System milik NASA (ledger L4), peta gambut berlisensi CC BY 4.0, yang
+mewajibkan atribusi kepada CIFOR (ledger L8), dan batas wilayah berasal dari BIG, yang tidak menyatakan lisensi
+(ledger L2). Tile deteksi menerbitkan ulang data NASA dalam bentuk lain; tile batas wilayah menerbitkan ulang data
+BIG.
+
+## Checkpoint
+
+Anda siap untuk Bab 17 bila semua hal ini benar:
+
+1. Ekspresi untuk zoom 11 memberi 1653, 1683, 1019, dan 1044.
+2. `web/xyz` memuat tujuh folder zoom dan 1.131 file PNG.
+3. `season.html`, dengan alamat tile yang relatif, menampilkan peta di peramban.
+4. `season.mbtiles` memiliki 806 baris dengan `zoom_level` 11.
+5. `season_vector.mbtiles` terbuka sebagai layer tile vektor dengan zoom 4 sampai 12.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Sebuah layer tidak ada di tile | layer itu disembunyikan di proyek | algoritme tile hanya menggambar layer yang terlihat |
+| Halaman Leaflet kosong di komputer lain | alamat tile berupa path `file:///` | alamat relatif, `xyz/{z}/{x}/{y}.png` |
+| Tile yang dibaca dari file MBTiles berada di baris yang salah | MBTiles menomori baris dari selatan | baris = 2^*z* − 1 − *y* |
+| Gaya web tidak menemukan layer di tile vektor | metadata menamai layer QGIS, sedangkan tile memakai nama dari algoritme penulis | beri layer QGIS nama yang seharusnya dipakai di tile |
+| Pembuatan tile memakan waktu jauh lebih lama dari perkiraan | satu zoom lebih berarti empat kali jumlah tile | hitung dulu dengan rumus |
+| Tile vektor berukuran puluhan MB | setiap deteksi menjadi fitur pada setiap zoom dalam rentangnya | lebih sedikit zoom untuk titik, atau jangan sertakan titik |
+
+## Selanjutnya
+
+Tile dibuat sekali. Rangkaian harian berjalan setiap pagi, dan musim bertambah setiap hari rangkaian itu berjalan.
+Bab 17 mengukur waktunya langkah demi langkah dan menemukan ke mana menit-menit itu pergi.

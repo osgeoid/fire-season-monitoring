@@ -1,0 +1,268 @@
+---
+title: "Chapter 8: Finding Sentinel-2"
+glance:
+  build: "a STAC connection to Earth Search, the two clear Sentinel-2 scenes of 25 July and 23 October 2019 over the largest fire event, opened from the cloud without downloading them, and a cloud mask from their scene classification band"
+  needs: "the project of Chapter 7 and an internet connection; no account"
+  time: "about 60 minutes"
+  level: "advanced"
+---
+
+# Chapter 8: Finding Sentinel-2
+
+A hotspot says that a satellite saw heat in a pixel of about 375 m. It does not say what was left after the fire.
+For that we need pictures of the ground before and after, sharp enough to show the edge of a burn: Sentinel-2, with
+pixels of 10 and 20 m. This chapter finds those pictures. Chapter 9 measures the burn scars in them.
+
+Finding is the hard part. Over the box around Kalimantan Tengah, from July to November 2019, there are 3,293
+Sentinel-2 Level-2A scenes (ledger L32). Most are cloudy, half are second copies, and nobody downloads them to look. A catalogue that can be searched, files that can be read in part, and a
+band that says where the clouds are: those three things make the job possible, and QGIS 4.4 has all three.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- connect QGIS to a STAC catalogue and search it by place, time and collection;
+- tell two copies of the same scene apart by their processing baseline;
+- open a cloud-optimized GeoTIFF over the internet and say how much of it QGIS really reads;
+- check the scale and offset of reflectance values against the pixels, not only against the metadata;
+- mask clouds and their shadows with the scene classification band, and compare that mask with the scene's cloud
+  cover figure.
+
+## 1. A catalogue you can search
+
+STAC, the SpatioTemporal Asset Catalog, is a common way to describe satellite scenes: each scene is an **item** with
+a footprint, a date and properties such as cloud cover, and each file of the scene is an **asset** with a link.
+Items are grouped in **collections**. A STAC API answers searches over them. QGIS has a STAC client in its Data
+Source Manager.
+
+We use Earth Search, run by Element 84 on Amazon Web Services, which needs no account
+(<https://earth-search.aws.element84.com/v1>). **Layer > Data Source Manager**, page **STAC**, then **New** under
+**Connections**. Give the connection a **Name**, `Earth Search`, and the **URL** above. Leave **Authentication** at
+**No Authentication**.
+
+![The STAC Connection dialog.](images/08-stac-connection.png){fig-alt="The STAC Connection dialog. Connection Details: Name Earth Search, URL https://earth-search.aws.element84.com/v1. Under Authentication, the Configurations tab shows No Authentication, with a note that configurations store encrypted credentials in the QGIS authentication storage. The Referer box is empty. Buttons OK and Cancel."}
+
+**OK**, then **Connect**. The list fills with the newest items of every collection, ten at a time, and the line
+under it counts them all: on 19 December 2026 it read "Showing: 10/145903109 total" (ledger L32). That number grows
+every day. It is the reason for the next step.
+
+## 2. Searching by place, time and collection
+
+**Filters…** opens **STAC Search Filters** with three groups, each switched on by its checkbox:
+
+- **Spatial Extent**. The box of event 2139, the largest fire event of Chapter 6, in Pulang Pisau. Type it into the
+  extent box as `113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326]` (west, east, south, north), or use the **…** button
+  next to it to take a layer's extent or draw one on the map.
+- **Temporal Extent**. **Start date** `2019-07-01 00:00:00`, **End date** `2019-11-30 23:59:59`.
+- **Only search within specific collections**. **Deselect all**, then tick **Sentinel-2 Level-2A** only.
+
+![The search filters.](images/08-stac-filters.png){fig-alt="The STAC Search Filters dialog with three ticked groups. Spatial Extent: 113.9947,114.1170,-3.2229,-3.0145 [EPSG:4326], with a button to draw it on the map. Temporal Extent: Start date 2019-07-01 00:00:00, End date 2019-11-30 23:59:59. Only search within specific collections: a list of nine collections, Copernicus DEM GLO-30 and GLO-90, Landsat Collection 2 Level-2, NAIP, Sentinel-1 Level-1C Ground Range Detected (GRD), Sentinel-2 Collection 1 Level-2A, Sentinel-2 Level-1C, Sentinel-2 Level-2A and Sentinel-2 Pre-Collection 1 Level-2A; only Sentinel-2 Level-2A is ticked. Buttons Select all and Deselect all."}
+
+Earth Search lists nine collections, and three of them hold Sentinel-2 Level-2A: **Sentinel-2 Level-2A**,
+**Sentinel-2 Collection 1 Level-2A** and **Sentinel-2 Pre-Collection 1 Level-2A** (ledger L32). They are not
+interchangeable; section 5 shows one way they differ. This tutorial uses **Sentinel-2 Level-2A** throughout
+(`sentinel-2-l2a` in the API).
+
+**OK**. The list now holds the items over the event box in the season.
+
+![The search results.](images/08-stac-results.png){fig-alt="The STAC page of the Data Source Manager. Connections: Earth Search, with the buttons Connect, New, Edit, Remove, Load and Save. Next to the Filters button: 1/9 Collections, Spatial Extent, Temporal Range. The results list shows items S2B_49MHS_20191127_2_L2A, S2B_49MHS_20191127_1_L2A, S2B_49MHS_20191127_0_L2A, S2B_49MHS_20191127_3_L2A and S2A_49MHS_20191122_1_L2A, each labelled Sentinel-2 Level-2A and COG; two of them have a thumbnail of a cloudy scene that covers only part of the tile. At the bottom: Showing: 10/64 total, and Show footprints ticked."}
+
+## 3. More than one item per scene
+
+The search returns 64 items over the event box, but Sentinel-2 imaged it on 30 dates in those five months
+(ledger L32). Look at the item names:
+
+```
+S2A_49MHS_20191023_0_L2A
+S2A_49MHS_20191023_1_L2A
+```
+
+The name is satellite, MGRS tile, date, a sequence number and the level. `49MHS` is a tile of 109.8 by 109.8 km in
+UTM zone 49 South. Right-click an item and choose **Details…** to see its properties: the property that matters
+here is `s2:processing_baseline`, the version of ESA's processing that made the item. Of the 64 items, 32 have
+baseline 05.00 and 32 an older one, 02.13 or 02.12 (ledger L32).
+
+The sequence number does not tell you which is which. On 26 of the 30 dates the pair is `_0` at 02.13 and `_1` at
+05.00. On two dates there are four items, `_0` and `_1` at 02.13 and `_2` and `_3` at 05.00, because the tile was cut
+into two pieces with different empty parts: on 13 October 2019, `_2` has 51.2% no data and `_3` has 30.9%. Over the
+whole province box the 3,293 items belong to 1,564 tile-dates, and one of those has a single item, `_0`, at
+baseline 05.00 (ledger L32). So filter on the property, not on the name.
+
+Baseline 05.00 is ESA's reprocessing of the archive from July 2015 to December 2021 with the improvements of later
+baselines, among them harmonized radiometry between Sentinel-2A and 2B and a new product format with a radiometric
+offset ([SentiWiki, S2 Processing](https://sentiwiki.copernicus.eu/web/s2-processing)). Use the items of baseline
+05.00, and only those: mixing baselines compares pixels processed in two different ways.
+
+![The details of one item.](images/08-stac-details.png){fig-alt="The STAC Object Details window for item S2B_49MHS_20191127_2_L2A. Item: id, stac_version 1.0.0, collection sentinel-2-l2a. Extensions: the projection, eo, raster, mgrs, view, grid and processing schemas. Geometry: a polygon in WKT. Bounding Box: 113.699,-3.703 to 114.688,-3.097. Properties include constellation sentinel-2, created 2023-10-31, datetime 2019-11-27T02:48:46, earthsearch:boa_offset_applied true, earthsearch:s3_path s3://sentinel-cogs/sentinel-s2-l2a-cogs/49/M/HS/2019/11/S2B_49MHS_20191127_2_L2A, eo:cloud_cover 35.434127, grid:code MGRS-49MHS, mgrs:grid_square HS and mgrs:latitude_band M."}
+
+The item menu also has **Zoom to Item**, **Pan to Item**, **Add Layer** and **Download Assets…**. **Show footprints**
+is ticked by default.
+
+**Cloud cover is not a filter.** The filters dialog has place, time and collection, not cloud. The property
+`eo:cloud_cover` is in each item's details, but reading 32 of them one by one is slow. The STAC API itself accepts a
+query on any property; the dialog does not offer it. In the **Python Console** (**Plugins > Python Console**), this
+asks the same question with a cloud limit, using only the standard library:
+
+```python
+import json, urllib.request
+body = {"collections": ["sentinel-2-l2a"],
+        "bbox": [113.9947, -3.2229, 114.1170, -3.0145],
+        "datetime": "2019-07-01T00:00:00Z/2019-11-30T23:59:59Z",
+        "query": {"eo:cloud_cover": {"lt": 10}, "s2:processing_baseline": {"eq": "05.00"}},
+        "limit": 100}
+req = urllib.request.Request("https://earth-search.aws.element84.com/v1/search",
+                             json.dumps(body).encode(), {"Content-Type": "application/json"})
+for item in json.load(urllib.request.urlopen(req))["features"]:
+    print(item["id"], round(item["properties"]["eo:cloud_cover"], 1))
+```
+
+Four items of baseline 05.00 over the event box have less than 10% cloud: 5 July (2.7%), 25 July (1.4%), 14 August
+(4.9%) and 23 October (3.6%) (ledger L32). None between mid-August and late October, the months of most fire and smoke. Chapter 9 compares **25 July**, before most of the season, with **23 October**, after most of it.
+
+The event box lies in tile `49MHS`. The tile north of it, `49MHT`, covers the land up to Palangkaraya and event 572,
+the event with the largest outline in Chapter 6. Both tiles were imaged on both dates, in one piece each
+(`s2:nodata_pixel_percentage` 0). These four items are the scenes of Chapters 8 and 9:
+
+| Item | Cloud cover |
+|---|---|
+| `S2A_49MHS_20190725_1_L2A` | 1.36% |
+| `S2A_49MHT_20190725_1_L2A` | 0.44% |
+| `S2A_49MHS_20191023_1_L2A` | 3.55% |
+| `S2A_49MHT_20191023_1_L2A` | 7.82% |
+
+## 4. Reading a file in part
+
+Each band of an item is a separate file, a cloud-optimized GeoTIFF (COG). Its pixels are stored in tiles of 512 by
+512, and it carries smaller copies of itself, overviews, of 2,745, 1,373, 687 and 344 pixels across (ledger L32). A
+program that wants one corner, or the whole tile at low resolution, asks the server for only those bytes.
+
+The address of an asset is in the item's details. For SWIR band 12 of 23 October:
+
+```
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/49/M/HS/2019/10/S2A_49MHS_20191023_1_L2A/B12.tif
+```
+
+**Layer > Add Layer > Add Raster Layer…**, **Source Type** **Protocol: HTTP(S), cloud, etc.**, **Type**
+**HTTP/HTTPS/FTP**, the address in **URI**, **Add**. Or right-click the item in the STAC page and choose **Add
+Layer**. Either way the layer appears at once, though the file is 53.3 MB (53,315,993 bytes). Measured with GDAL, the
+library under QGIS (ledger L32):
+
+| What was read | Bytes downloaded | Share of the file |
+|---|---|---|
+| Opening the file (its header) | 32,768 | 0.1% |
+| The whole tile at the smallest overview, 344 by 344 | 147,456 | 0.3% |
+| The event box at full resolution, 684 by 1,157 pixels (13.7 by 23.1 km) | 2,221,176 | 4.2% |
+
+QGIS draws what the map needs, at the overview that suits the zoom. Zoomed out over the province, it reads a few
+hundred kilobytes per file; zoomed in on the event, a few megabytes.
+
+The true colour image of the same item, asset `visual` (file `TCI.tif`), shows what Chapter 9 will measure.
+
+![The true colour image of 23 October 2019 over event 2139.](images/08-cog-map.png){fig-alt="True colour image of 23 October 2019 around event 2139, with the outlines of the fire events in orange. Green forest and plantation grids surround large dark brown patches of burned ground inside the event hulls. Thin smoke drifts over the centre, a line of small white clouds with dark shadows crosses the south-west, and a wide brown river winds from north to south on the east side."}
+
+## 5. What a pixel value means
+
+A pixel of B12 is a whole number, for example 1,436, the median over the event box on 23 October (ledger L32). The
+item's details give, for each band, `scale` 0.0001 and `offset` -0.1, so the rule would be:
+
+```
+reflectance = DN × 0.0001 - 0.1
+```
+
+Check that against something whose answer you know. Water reflects almost nothing in the shortwave infrared. On
+25 July, the pixels the scene classification calls water (class 6, next section) have a median B12 value of 116 over
+the two tiles (ledger L33). With the offset that is 116 × 0.0001 - 0.1 = **-0.088**, a negative reflectance, which
+cannot be. Without it, **0.012**, about what water should give. And 99.8% of the water pixels have a value below
+1,000, which would all be negative with the offset (ledger L33).
+
+So in this collection the offset has already been taken out of the pixels, whatever the `offset` field says. The
+item has a property that hints at this, `earthsearch:boa_offset_applied: true`. The same scene in the collection
+**Sentinel-2 Collection 1 Level-2A** gives a median of 1,116 for the same water, the offset still in, and that file
+declares the scale and offset in its own header (ledger L32). Two copies of one scene, two encodings.
+
+The lesson is not this one rule; collections are reprocessed and conventions change. It is the test: before
+computing anything from reflectance, find a surface whose value you know, and look.
+
+## 6. Clouds from the scene classification band
+
+Every Level-2A item has a band `scl`, the scene classification layer, at 20 m. Each pixel holds a class
+([SentiWiki, S2 Processing, Table 3](https://sentiwiki.copernicus.eu/web/s2-processing)):
+
+| Value | Class | Value | Class |
+|---|---|---|---|
+| 0 | no data | 6 | water |
+| 1 | saturated or defective | 7 | unclassified |
+| 2 | cast shadows | 8 | cloud, medium probability |
+| 3 | cloud shadows | 9 | cloud, high probability |
+| 4 | vegetation | 10 | thin cirrus |
+| 5 | not vegetated | 11 | snow or ice |
+
+Add `SCL.tif` of the same item the same way as B12. **Layer Properties > Symbology**, **Render type** **Paletted/Unique
+values**, **Classify**, then give the classes names and colours.
+
+![The scene classification of 23 October 2019.](images/08-scl-map.png){fig-alt="The scene classification layer of 23 October 2019 over the same area, with the fire event outlines in orange. Most of the ground is class 4 vegetation in green; large patches of class 5 not vegetated in tan lie inside the event hulls, where the true colour image shows burned ground. The river is class 6 water in blue. Clouds in white and grey with brown cloud shadows run across the south-west, and a light blue patch of thin cirrus lies in the north-east. The legend lists classes 1 saturated or defective to 11 snow."}
+
+How does this compare with the item's `eo:cloud_cover`? Counting the classes over each whole tile (ledger L32):
+
+| Item | SCL 8 + 9 + 10 | `eo:cloud_cover` | SCL 3, cloud shadows | Kept by the mask 4, 5, 6 |
+|---|---|---|---|---|
+| `49MHS`, 25 July | 1.358% | 1.358% | 1.53% | 96.39% |
+| `49MHS`, 23 October | 3.553% | 3.553% | 1.01% | 94.60% |
+| `49MHT`, 25 July | 0.443% | 0.443% | 0.46% | 98.90% |
+| `49MHT`, 23 October | 7.819% | 7.819% | 1.99% | 89.28% |
+
+The cloud cover of the item is exactly the share of the three cloud classes of SCL, to three decimals, in all four.
+It leaves out cloud shadows, which spoil a pixel just as much. A mask built from SCL can drop them too. For the
+burn scars of Chapter 9 the pixel must be clear on both dates, and land, so the mask keeps classes 4 and 5 on both.
+
+A mask is one expression in **Raster > Raster Calculator…** on the two SCL layers, here named `SCL_0725` and
+`SCL_1023`:
+
+```
+( "SCL_0725@1" = 4 OR "SCL_0725@1" = 5 ) AND ( "SCL_1023@1" = 4 OR "SCL_1023@1" = 5 )
+```
+
+It gives 1 where both dates are clear land and 0 elsewhere. Chapter 9 builds it over both tiles at once.
+
+## 7. Check: the catalogue against the pixels
+
+Two independent answers to "how cloudy is this scene" agreed: the catalogue's `eo:cloud_cover` and our own count of
+the SCL classes, to three decimals. Two answers to "what does a pixel value mean" disagreed: the item's `offset` and
+the reflectance of water. The first check tells you the catalogue's cloud figure can be trusted for choosing scenes.
+The second tells you the metadata cannot be trusted alone for computing with pixels.
+
+| Quantity | Value | Ledger |
+|---|---|---|
+| Items over the province box, Jul to Nov 2019 (all, < 30% cloud, < 10% cloud) | 3,293, 593, 147 | L32 |
+| Items over the event box, baseline 05.00 | 32 of 64 | L32 |
+| Bytes read for the event box at 20 m from one band file | 2,221,176 of 53,315,993 | L32 |
+| Water B12 median DN, 25 July, two tiles | 116 | L33 |
+| SCL cloud share against `eo:cloud_cover` | equal in 4 of 4 | L32 |
+
+## Checkpoint
+
+You are ready for Chapter 9 when all of these are true:
+
+1. The STAC page has a connection `Earth Search`, and a search over the event box, July to November 2019, in
+   **Sentinel-2 Level-2A**, lists items.
+2. You can find the baseline of an item in its details, and you choose by it, not by the sequence number.
+3. B12 and SCL of `S2A_49MHS_20191023_1_L2A` open in QGIS from their web addresses.
+4. You can say why `DN × 0.0001` and not `DN × 0.0001 - 0.1` gives reflectance in this collection.
+
+Sentinel-2 data are free and open under EU law; anything you publish from them must carry the notice "Contains
+modified Copernicus Sentinel data 2019" (ledger L34).
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The results count is in the hundreds of millions | no filter is switched on | tick the group boxes in **Filters…** |
+| The search ignores your box | the extent box was left empty, so the request has no usable box | type the four numbers with `[EPSG:4326]`, or use **…** |
+| Every scene appears two or four times | items of two processing baselines, some cut in two pieces | keep `s2:processing_baseline` 05.00 |
+| Water has negative reflectance | the item's `offset` applied to pixels that no longer carry it | `DN × 0.0001` in `sentinel-2-l2a` |
+| The remote layer is slow at full zoom | many tiles at full resolution | zoom out, or work on a smaller extent |
+| Clouds remain after the mask | `eo:cloud_cover` and the mask leave out shadows and haze differently | drop SCL 3 as well; look at the true colour image |
+
+## What comes next
+
+Chapter 9 takes the two dates, both tiles, and measures what burned between them: dNBR from bands 8A and 12, a
+threshold stated in advance, virtual rasters to treat two tiles as one, pyramids to draw them quickly, and a
+comparison of the scars with the fire events.

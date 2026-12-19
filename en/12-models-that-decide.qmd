@@ -1,0 +1,228 @@
+---
+title: "Chapter 12: Models that decide"
+glance:
+  build: "two models: `fire_events`, which turns any set of detections into fire events as in Chapters 5 and 6, and `fire_season`, which takes the two VIIRS layers, an area, a season and the peat map, decides whether there is anything to cluster, runs `fire_events` inside itself and gives the events on and off peat; run once for the province and once per kabupaten"
+  needs: "the project of Chapter 7"
+  time: "about 120 minutes"
+  level: "advanced"
+---
+
+# Chapter 12: Models that decide
+
+Part II took three chapters to go from detections to fire events on peat: filter the season, merge the two
+satellites, cluster in space and time, describe each event, sample the peat. Each step was a dialog, filled in by
+hand. Next season, or next week, or for another province, it would all have to be done again, and done the same way.
+
+Part IV asks whether QGIS can do it every day by itself. The first step is to make the work one tool: a **model**,
+built in the Model Designer, that runs the steps in order with the settings they had. This chapter goes further than
+a straight chain. The model checks whether there is anything to work on and takes a different path if not; it uses
+a second model as one of its steps; and it runs once per feature of a layer. At the end it must give the numbers of
+Part II exactly, or it is not the same work.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- build a model with inputs, steps and outputs, and save it so that it appears in the Processing Toolbox;
+- choose input types that pass the right values, a time window above all;
+- use one model as a step of another;
+- make a model decide with a Conditional branch, and make the branch wait for what it reads;
+- split one output into several with a Feature filter;
+- run a model once per feature with Iterate over this layer, and say what that changes.
+
+## 1. The inner model: detections to events
+
+**Processing > Model Designer…** opens an empty model. In **Model Properties**, **Name** `fire_events` and **Group**
+`fire_season`. The left panel has two tabs: **Inputs**, the kinds of input a model can ask for, and **Toolbox**, the
+algorithms. Drag an input onto the canvas, or double-click it, to add it.
+
+The inputs, with the description that becomes their name:
+
+| Input type | Description | Settings |
+|---|---|---|
+| Vector Features | Detections | geometry type point |
+| Number | Distance m | default 750 |
+| Duration | Time window | default unit hours, default 48 |
+| Number | Minimum cluster size | integer, default 5 |
+
+Then the steps, from the **Toolbox** tab; each opens a dialog where every value either is fixed or comes from an
+input or an earlier step:
+
+1. **ST-DBSCAN clustering**: **Input layer** `Detections`; **Date/time field** `t_utc`; **Minimum cluster size**,
+   **Maximum distance between clustered points** and **Maximum time duration between clustered points** from the
+   three other inputs. Name its output `Clustered detections`: a name in the output box of a
+   step makes it an output of the model.
+2. **Extract by expression**, `"CLUSTER_ID" IS NOT NULL`: the detections in an event, without the noise
+   (`Detections in an event`).
+3. **Aggregate**, grouped by `"CLUSTER_ID"`, with the nine aggregates of Chapter 6, section 2 (`One row per event`).
+4. **Convex hull** (`Outline of each event`), with the output named `Fire events`.
+
+Give each step a description of what it does, the text in brackets; the canvas shows descriptions, not algorithm
+names. Step 1 keeps its own, `ST-DBSCAN clustering`.
+
+![The model fire_events in the Model Designer.](images/12-model-inner.png){fig-alt="The Model Designer with the model fire_events. Model Properties on the left: Name fire_events, Group fire_season; above it the Inputs tab lists input types from Align raster Layers to Datetime. On the canvas, four yellow inputs in a row: Detections, Distance m, Time window and Minimum cluster size, all linked to the step ST-DBSCAN clustering. Below it, in a column linked by red lines, the steps Detections in an event, One row per event and Outline of each event. Two green outputs: Clustered detections from ST-DBSCAN clustering, and Fire events from Outline of each event."}
+
+Save it with the save button on the Designer's toolbar. By default it goes to the models folder of your profile,
+and appears in the Processing Toolbox under **Models > fire_season**. A model is a file, `fire_events.model3`.
+
+**Why a Duration input.** ST-DBSCAN's maximum time is a duration in milliseconds whatever unit its dialog shows
+(ledger L29). A **Duration** input holds milliseconds too, and shows them in its default unit: 48 hours in the
+dialog is 172,800,000 underneath, and that is what reaches ST-DBSCAN (ledger L41). A **Number** input would pass the
+48 you type as 48 milliseconds. Run on the 181,386 detections of the season, the model with a Number input gives
+7,777 events and 87,212 noise detections; with a Duration input, the 3,003 events of Chapter 5 (ledger L41). Both run
+without an error.
+
+`fire_events` as `qgis/model_ch12.py` in the repository builds it has one step more, added in Chapter 17:
+**Geometry by expression** (`A polygon for every event`) between `One row per event` and `Outline of each event`,
+for an event whose detections lie on one line. It changes none of the rows of section 5 (ledger L50).
+
+![The dialog of fire_events, with the time window in hours.](images/12-inner-run.png){fig-alt="The dialog of the model fire_events. Detections hotspots_snpp [EPSG:9489]. Distance m 750.000000. Time window 48.000000 with the unit hours. Minimum cluster size 5. The outputs Fire events and Clustered detections are temporary layers. Detections has a green button with two circling arrows beside it."}
+
+## 2. The outer model: a model inside a model
+
+A new model, **Name** `fire_season`, **Group** `fire_season`. Its inputs:
+
+| Input type | Description | Settings |
+|---|---|---|
+| Vector Features | S-NPP detections | point |
+| Vector Features | NOAA-20 detections | point |
+| Vector Features | Area | polygon |
+| Datetime | Season start | type Date, default 2019-07-01 |
+| Datetime | Season end | type Date, default 2019-11-30 |
+| Raster Layer | Peat | |
+
+`Area` is a Vector Features input. The list of input types also has one called **Area**, which is for an area
+measured in square units; it is not what is meant here.
+
+Every input of a model is also a variable in its expressions, named after the input's description in lower case,
+spaces as underscores: `@season_start`, `@season_end`. So the season filter is the expression of Chapter 2, with the dates as inputs:
+
+```
+"date_wib" >= to_date(@season_start) AND "date_wib" <= to_date(@season_end)
+```
+
+The steps:
+
+1. **Extract by expression** on each satellite with that expression (`S-NPP in the season`, `NOAA-20 in the season`).
+2. **Merge vector layers** of both, destination CRS EPSG:9489 (`Both satellites`).
+3. **Extract by location**, predicate **are within**, compared with `Area` (`Detections in the area`).
+4. **Drop field(s)** `fid` (`Drop fid`): the merged layer carries the `fid` of both inputs, which repeat (Chapter 5).
+5. **Basic statistics for fields** on `t_utc` (`Count detections`). Its output `COUNT` is the number of detections.
+6. **Conditional branch** (`Any detections`), section 3.
+7. **Raise warning** (`Warn: no detections`), section 3.
+8. `fire_events` (its description stays `fire_events`). Saved models are in the **Toolbox** tab too, under **Models**; drag it in like any algorithm.
+   Its inputs: `Detections` from step 4; the other three fixed at 750, 48 hours and 5.
+9. **Sample raster values** of `Peat` at the clustered detections that `fire_events` returns, prefix `peat_`
+   (Chapter 7) (`Peat at each detection`). Name the output `Detections with peat`.
+10. **Statistics by categories** of `peat_1` by `CLUSTER_ID`: the column `mean` is each event's share of detections on
+    peat (Chapter 7, section 6) (`Peat share per event`).
+11. **Join attributes by field value**: the events of `fire_events` on `event`, the statistics on `CLUSTER_ID`, only
+    the field `mean`, prefix `peat_` (`Join the share to the events`).
+12. **Feature filter** (`On peat or not`), section 4.
+
+![The model fire_season.](images/12-model-outer.png){fig-alt="The Model Designer with the model fire_season. Six yellow inputs in a row at the top: S-NPP detections, NOAA-20 detections, Area, Season start, Season end and Peat. Below, a column of steps linked by red lines: S-NPP in the season and NOAA-20 in the season side by side, then Both satellites, Detections in the area, Drop fid, fire_events, Peat at each detection, Peat share per event, Join the share to the events and On peat or not. To the right of Drop fid, Count detections, and under it Any detections. Grey lines run from Count detections to Any detections, and from Any detections to fire_events and to Warn: no detections at the right. Orange lines link Season start and Season end to the warning, a blue line links Peat to Peat at each detection. Green outputs: Fire events, Detections with peat, Events on peat and Events off peat."}
+
+`fire_events` is now a step of `fire_season`. The outer model refers to the inner one by name, so the clustering
+lives in one place: one model to change, two that use it.
+
+## 3. Decide: the Conditional branch
+
+A season or an area with no detections is not an error, but the clustering has nothing to work on. The model
+should say so and stop.
+
+**Conditional branch** is under **Modeler tools** in the **Toolbox** tab. Its dialog has a table of conditions, each
+with a name and an expression. The model goes on along every branch whose expression is true.
+
+![The conditions of Any detections.](images/12-branch.png){fig-alt="The table Conditions with the columns Branch Name and Condition. Row 1: detections, @Count_detections_COUNT > 0. Row 2: no detections, @Count_detections_COUNT = 0. Each condition has an expression button at its right. Beside the table, buttons to add a condition and remove the selected ones."}
+
+`@Count_detections_COUNT` is the output `COUNT` of the step described as `Count detections`: in a model, the outputs
+of earlier steps are variables too, named after the step's description. Then, in the dialogs of `fire_events` and
+of **Raise warning**, set their dependencies to the branch: under **Dependencies**, tick the branch `detections`
+of `Any detections` for the first and the branch `no detections` for the second. A step that depends on a branch runs only
+when that branch is true. The warning's message:
+
+```
+'No VIIRS detections between ' || to_string(@season_start) || ' and ' || to_string(@season_end) || ' in this area'
+```
+
+**The branch must wait.** The branch reads `@Count_detections_COUNT`, but it takes no input from `Count detections`,
+so nothing tells the model to run the count first. Measured: without a dependency, the model ran the branch before
+the count, both conditions came out false, nothing after the branch ran, and the model finished with no output and
+**no error** (ledger L41). In the branch's own dialog, under **Dependencies**, tick `Count detections`. The grey
+line from `Count detections` to `Any detections` on the canvas is that dependency.
+
+Then test the branch that is not taken in normal use. Run the model with the season 1 to 2 January 2019: the steps
+up to the branch run, the warning reads "No VIIRS detections between 2019-01-01 and 2019-01-02 in this area", and
+`fire_events` does not run (ledger L41).
+
+## 4. Split: the Feature filter
+
+**Feature filter**, under **Modeler tools** too, sends the features of one layer to several outputs, each with its own
+expression. An event is on peat if at least half its detections are (Chapter 7, section 6):
+
+![The outputs of On peat or not.](images/12-filter.png){fig-alt="The table Outputs and filters with the columns Output Name, Filter Expression and Final Output. Row 1: on_peat, \"peat_mean\" >= 0.5. Row 2: off_peat, \"peat_mean\" < 0.5. Beside the table, buttons to add an output and remove the selected ones."}
+
+Tick **Final Output** for both and name them `Events on peat` and `Events off peat`.
+
+## 5. Run it, and check it
+
+Save `fire_season`. It is in the Processing Toolbox under **Models > fire_season**. Its dialog lists the inputs in the
+order set with **Reorder Model Inputs…** in the Designer:
+
+![The dialog of fire_season.](images/12-run.png){fig-alt="The dialog of the model fire_season. S-NPP detections hotspots_snpp [EPSG:9489], NOAA-20 detections hotspots_noaa20 [EPSG:9489], Area kabupaten [EPSG:9489], Season start 7/1/19, Season end 11/30/19, Peat kalteng_peat_cifor [EPSG:4326]. Each vector input has a green button with two circling arrows; the one beside Area is pressed. Outputs: Fire events, Events off peat, Events on peat and Detections with peat, each a temporary layer with Open output file after running algorithm ticked."}
+
+The picture shows the green button beside **Area** pressed, as section 6 uses it; leave it off for now. With `hotspots_snpp`, `hotspots_noaa20`, `kabupaten` and the
+peat map, the model ran in 54.8 s (ledger L41):
+
+| Quantity | Part II | `fire_season` | Ledger |
+|---|---|---|---|
+| Detections of the season in the province | 181,386 | 181,386 | L28, L41 |
+| Fire events | 3,003 | 3,003 | L28, L41 |
+| Detections in events | 160,244 | 160,244 | L28, L41 |
+| Detections on peat | 87,298 | 87,298 | L31, L41 |
+| Events at least half on peat | 1,098 | 1,098 | L31, L41 |
+| Events off peat | | 1,905 | L41 |
+
+The same work, in one dialog, with the same answer.
+
+## 6. Once per kabupaten: Iterate over this layer
+
+The green button beside a vector input is **Iterate over this layer, creating a separate output for every feature in
+the layer**. Press it beside **Area** and run: the model runs 14 times, once with each kabupaten alone as the area,
+and writes 14 files per output, named with `_0` to `_13` (ledger L41). It took 343.6 s.
+
+Add the 14 event files up and they do not give 3,003 (ledger L41):
+
+| Quantity | One run, the province | 14 runs, one per kabupaten |
+|---|---|---|
+| Fire events | 3,003 | 3,045 |
+| Detections in events | 160,244 | 160,088 |
+| Events at least half on peat | 1,098 | 1,115 |
+
+An event that burned across a kabupaten border is two events when each kabupaten is clustered alone, and a few small
+pieces of such events fall below five detections and become noise. Neither answer is wrong. They answer different
+questions: "which fires burned in the province" and "which fires burned in each kabupaten, looked at on its own". Use
+iteration when the second question is the one asked, and say so beside the numbers.
+
+## Checkpoint
+
+You are ready for Chapter 13 when all of these are true:
+
+1. `fire_events` and `fire_season` are in the Processing Toolbox under **Models > fire_season**.
+2. The Time window of `fire_events` is a Duration input and shows 48 hours.
+3. `fire_season` on the province gives 3,003 events, 1,098 of them on peat.
+4. With the season 1 to 2 January 2019 it ends with the warning and no events.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| 7,777 events instead of 3,003 | the time window passed as a number, read as milliseconds | a Duration input, or 172800000 |
+| The model ends with no output and no error | the branch ran before the count | Dependencies of the branch: Count detections |
+| `@Count_detections_COUNT` is not offered | the step has another description | a step's output variable is its description with spaces as underscores, then `_` and the output name; an input's is its description in lower case |
+| `fire_events` is not in the Toolbox tab | the inner model is not saved in the models folder | save it there, or add its folder to **Models folder** in the Processing options |
+| ST-DBSCAN stops with "UNIQUE constraint failed" on `fid` when it writes a GeoPackage | the merged detections carry repeated `fid` values | Drop field(s) `fid` before clustering |
+| The iterated events do not add up to the province's | events across kabupaten borders were split | expected: say which question the numbers answer |
+
+## What comes next
+
+A model is a chain of dialogs. Some jobs are not: a loop over files, a value read from the web, a check that stops
+the run. Chapter 13 opens the Python console and writes a Processing script that gives the model's result.

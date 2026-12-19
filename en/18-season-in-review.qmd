@@ -1,0 +1,208 @@
+---
+title: "Chapter 18: A season in review"
+glance:
+  build: "no new layer: the three measures of the season side by side (VIIRS detections, the burn scars of Chapter 9 and SiPongi's burned area), detections per km² burned in six provinces, the share on peat by each measure, a list of what the bulletin cannot say, and the checklist of every check in the tutorial"
+  needs: "the detections with peat of Chapter 13, the burned mask of Chapter 9 and the SiPongi table of Chapter 1"
+  time: "about 90 minutes"
+  level: "advanced"
+---
+
+# Chapter 18: A season in review
+
+Seventeen chapters measured the 2019 fire season of Kalimantan Tengah one piece at a time. Each piece was checked
+by a second route, and each check passed. That makes each number right for what it counts. It does not make the
+numbers answer the question a reader brings to a fire bulletin: how much burned, where, and how bad was it?
+
+This last chapter sets the three measures of the season side by side, and they do not agree. The disagreement is
+the most useful thing the tutorial can end with, because it says what each measure can and cannot carry. Then a list
+of what the bulletin cannot say, and the checklist of every check, for the next season.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- say what a count of detections, a mapped burned area and an official burned area each measure;
+- set a figure from your own analysis beside a published one, and say what the comparison shows and what it cannot;
+- measure the same quantity on a raster by Zonal statistics and at points by Sample raster values;
+- list what a daily bulletin of hotspot detections cannot tell its readers;
+- keep a checklist of checks, so that the next season can be checked the same way.
+
+## 1. Three measures of one season
+
+| Measure | Chapter | What it counts | 2019, Kalimantan Tengah |
+|---|---|---|---|
+| VIIRS detections | 2, 3 | hot pixels at the time of a pass, 375 m at nadir (ledger L16) | S-NPP 91,746 in the year, NOAA-20 90,630 (ledger L25) |
+| Burn scars | 9 | ground whose dNBR rose by 0.27 or more between 25 July and 23 October, at 20 m, on two Sentinel-2 tiles | 2,582 km² on the two tiles (ledger L35) |
+| Burned area | 1 | SiPongi: burned area interpreted from Landsat 8 with hotspots, ground checks and fire brigade reports (ledger L11) | 3,177 km², 317,749 ha, in the year (ledger L10) |
+
+A count, an area on part of the province over three months, and an area for the whole province over the year. None
+of them can be turned into another without an assumption. This chapter makes the assumptions one at a time, and
+says each one out loud.
+
+## 2. The scars inside the province
+
+The two tiles of Chapter 9 reach beyond the province. Count what falls inside it, on the province's own ground.
+
+1. **Vector geometry > Dissolve** `kabupaten`, no field: one polygon, the province.
+2. **Raster analysis > Zonal statistics** with **Input layer** the province, **Raster layer** `burned_sieved.tif` of
+   Chapter 9, **Statistics to calculate** **Count** and **Sum**.
+
+![Zonal statistics of the burned mask on the province: Count and Sum.](images/18-zonal.png){fig-alt="The dialog of Zonal statistics. Input layer: Dissolved [EPSG:4326]. Raster layer: burned_sieved [EPSG:32749]. Raster band: Band 1 (Gray). Output column prefix: an underscore. Statistics to calculate: Count,Sum. Under Outputs, Zonal Statistics: Create temporary layer. On the right, the help of the algorithm: it calculates statistics of a raster layer for each feature of an overlapping polygon layer."}
+
+The burned mask is 1 for burned, 0 for not burned and nodata where cloud, shadow or water was masked. **Count** is
+therefore the number of kept pixels in the province and **Sum** the number of burned ones; at 20 m a pixel is 0.0004
+km². Count 38,118,503, Sum 4,880,049 (ledger L49): 15,247 km² kept and 1,952 km² burned, 12.8% of the kept ground.
+
+| | km² | Share |
+|---|---|---|
+| The province (Chapter 1, zone 49S) | 153,546 | |
+| Kept pixels of the two tiles in the province | 15,247 | 9.9% of the province |
+| Burned on them, 25 July to 23 October | 1,952 | 12.8% of the kept ground |
+| SiPongi, the whole province, the whole year | 3,177 | 2.1% of the province |
+
+On a tenth of the province, in three months, the scars measure 61% of what SiPongi records for the whole province
+and the whole year (ledger L49).
+
+**Scale it up? Two ways, two answers.** If the rest of the province had burned like the kept ground of the tiles,
+12.8% of 153,546 km² would be 19,657 km². That is plainly wrong, and the detections say why: the tiles were chosen in
+Chapter 8 around event 2139, the largest of the season, and the tile north of it. Sample the burned mask at the
+159,669 detections between the two images (**Raster analysis > Sample raster values**): 59,640 fall on kept pixels,
+37.4% of them, on 9.9% of the ground (ledger L49). If instead the burned area followed the detections, the province
+would have 1,952 km² × 159,669 / 59,640 = 5,226 km², 1.6 times SiPongi's figure (ledger L49).
+
+That second figure rests on one assumption, that a detection stands for the same burned area everywhere in the
+province. Section 3 shows it does not. And the scars carry their own uncertainty, measured in Chapter 9: 28% of the
+scar area has no detection within 375 m, which may be fire unseen by the satellites or vegetation lost for another
+reason, and a threshold of 0.10 instead of 0.27 doubles the burned area (ledger L35). SiPongi in turn is revised over
+time (ledger L11).
+
+What the comparison does show: two measures made independently, from different satellites by different methods,
+agree on the order of the burned area, thousands of km², not hundreds or tens of thousands. Neither can tell you the
+area to better than a factor of about two, from this data.
+
+## 3. Detections are not area
+
+Chapter 1 noted that Kalimantan Tengah had 1.8 times the detections of Sumatera Selatan in 2019 for a little less
+burned area. Do it for the six provinces with the most S-NPP detections (ledger L23), against SiPongi's 2019 areas
+from the table of Chapter 1 (ledger L10):
+
+| Province | S-NPP detections | SiPongi, km² | Detections per km² burned |
+|---|---|---|---|
+| Jambi | 30,731 | 565.93 | 54.3 |
+| Riau | 32,359 | 905.50 | 35.7 |
+| Kalimantan Tengah | 91,746 | 3,177.49 | 28.9 |
+| Kalimantan Barat | 43,779 | 1,519.19 | 28.8 |
+| Nusa Tenggara Timur | 23,516 | 1,369.20 | 17.2 |
+| Sumatera Selatan | 51,595 | 3,367.98 | 15.3 |
+
+Ledger L49. Indonesia as a whole: 424,533 S-NPP detections on 16,493 km², 25.7 per km². One province gives three
+and a half times the detections of another for the same burned area. A ranking of provinces by detections is a
+ranking by detections, not by burned area, and a bulletin that counts detections should not be read as one that
+measures area.
+
+On the kept ground of the two tiles in the province, the S-NPP detections between the images give 15.5 per km² of scar
+(ledger L49), against 28.9 per km² of SiPongi's area for the province's whole year. The periods differ and so do the
+areas, so these two cannot be compared closely. They are again within a factor of two.
+
+## 4. Peat by three measures
+
+Chapter 7 found 48.1% of the season's detections on peat, on 17.2% of the province (ledger L31). On the kept ground
+of the two tiles, with the peat map put on the 20 m grid of the burned mask (ledger L49):
+
+| On the kept ground of the two tiles | Share on peat |
+|---|---|
+| The ground itself | 53.7% |
+| The burned ground | 55.4% (1,080.5 km²) |
+| The detections between the images | 60.6% |
+
+Burned ground follows the ground: 13.2% of the kept peat burned and 12.3% of the rest. The detections lean further
+toward peat than the burned ground does: 33.5 detections per km² burned on peat, counted on the grid of section 7
+(36,152 on 1,080.5 km²) and 27.0 off it (23,489 on 871.5 km²) (ledger L49). This data cannot say why. A fire that
+smoulders in peat for weeks may be detected on many passes, but this tutorial has not tested that, and the peat map is
+CIFOR's, not the official map of Indonesia, which is not open (ledger L9).
+
+## 5. What the bulletin cannot say
+
+The bulletin of Chapter 15 states its numbers correctly. These are the questions it cannot answer, and the chapters
+that measured why:
+
+| The bulletin cannot say | Because | Ledger |
+|---|---|---|
+| how much burned | a detection is a hot pixel at one pass, and detections per km² burned range from 15 to 54 between provinces | L16, L49 |
+| that a fire did not burn | fires are missed under cloud, smoke or canopy, and between passes; VIIRS passes between 11 and 13 and between 23 and 01 WIB | L16, L25 |
+| how many fires there were | a fire can be seen by two satellites in one pass: 56.2% of S-NPP detections have a NOAA-20 detection within 375 m | L25 |
+| what a fire event is, exactly | events depend on the distance and time window: 2,472 to 3,538 from the same detections; borders split them | L41, L42 |
+| that today compares with 2019 | S-NPP ended on 2 November 2026; the live files are NOAA-20 and NOAA-21, near-real-time, without `type` | L17, L43, L44 |
+| where the official peat is | the peat map is CIFOR's; the official map is not open | L8, L9 |
+| who breathed the smoke | the wedges of Chapter 11 are a reach of concern, not a model of where smoke went | L40 |
+| a kabupaten figure that BPS would give | the BIG boundaries draw Sukamara and Lamandau differently from the decree BPS uses | L18, L21 |
+
+None of these is a reason not to publish the bulletin. They are what its footer and its readers should know.
+
+## 6. The checklist
+
+Every chapter ended with a check: one quantity, measured two ways, or against a limit where the answer is known.
+
+| Chapter | Check | Result | Ledger |
+|---|---|---|---|
+| 1 | the area of the province against BPS | 153,546 km² in zone 49S, 0.07% above BPS | L18, L21 |
+| 2 | detections in the province by a field, an expression and SQL | 91,746 three times | L24 |
+| 3 | detections per day by Statistics by categories and by SQL | 269 days, 91,746, equal day by day | L25 |
+| 4 | the animation's frames against the days | 153 frames, every day equal | L27 |
+| 5 | every detection in one event or noise; a window of 10,000 h gives DBSCAN | 160,244 + 21,142 = 181,386; DBSCAN's 1,384 clusters | L28 |
+| 6 | the event table by Aggregate and by SQL | 3,003 events, equal for every one | L30 |
+| 7 | detections on peat by the raster and by the polygons | 87,298 both ways, none by one route only | L31 |
+| 8 | cloud from the SCL band against the catalogue | equal in 4 of 4 scenes | L32 |
+| 9 | scars against detections | 72.0% of the scar area within 375 m of a detection | L35 |
+| 10 | a mesh value against the netCDF read with GDAL | equal through the API; Identify swaps x and y | L38 |
+| 11 | people in the wedges by Zonal statistics and by rasterize | 1,267,490 both ways | L40 |
+| 12 | the model against Part II | 3,003 events, 87,298 on peat | L41 |
+| 13 | the script against the model | identical row by row | L42 |
+| 14 | the scheduled run against the dialog | identical row by row | L44 |
+| 15 | the bulletin against a hand count | every number found | L45 |
+| 16 | the tiles against the formula | 1,131 of 1,131, equal at every zoom | L46 |
+| 17 | the script with the hull fix against Chapter 13 | identical row by row; it now runs for all Kalimantan | L48 |
+| 18 | the scars and detections by Zonal statistics and Sample raster values against the grid | pixels equal; detections 59,640 and 59,641 | L49 |
+
+For a new season, rerun the checks in this order. A check that fails early saves the chapters after it.
+
+## 7. Check: two routes to the scars
+
+Section 2 used Zonal statistics and Sample raster values. The check script of this chapter counts the same pixels
+another way: it burns the province onto the grid of the burned mask with GDAL and reads the detections' pixels from
+an array (ledger L49).
+
+| Quantity | Zonal statistics, Sample raster values | GDAL and an array |
+|---|---|---|
+| Kept pixels in the province | 38,118,503 | 38,118,503 |
+| Burned pixels in the province | 4,880,049 | 4,880,049 |
+| Detections between the images on kept pixels | 59,640 | 59,641 |
+| of them on burned pixels | 50,878 | 50,878 |
+
+Zonal statistics took 10.4 s and Sample raster values 1.6 s. The pixels agree to the last one, although the mask is in
+UTM zone 49S (EPSG:32749) and the province is not: the `kabupaten` saved in Chapter 1, in EPSG:9489, and those of
+`kalteng_boundaries.gpkg`, in EPSG:4326, give the same two counts. Of the 159,669 detections between the images,
+Sample raster values gives 1 to 50,878, 0 to 8,762 and no value to 100,029, outside the tiles or on masked pixels: one
+detection fewer on kept ground than the array finds. This tutorial did not trace which detection that is; one in
+59,641 changes none of the shares above (ledger L49).
+
+## Checkpoint
+
+You have finished the tutorial when all of these are true:
+
+1. Zonal statistics of `burned_sieved.tif` on the province gives 1,952 km² burned.
+2. You can say in one sentence why 19,657 km² is wrong.
+3. You can name three things the bulletin cannot say, and the chapter that measured each.
+4. Every row of the checklist is a check you have run.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Sample raster values gives NULL for most detections | they fall outside the two tiles or on masked pixels: 100,029 of the 159,669 | count only the detections with a value, 0 or 1 |
+| Kept area much larger than 15,247 km² | the mask's nodata was not set, so masked pixels count as 0 | nodata 255 on `burned_sieved.tif` |
+| The six-province table gives other numbers | `luas_ha` read as text, or as `to_real` of the Indonesian form | the expression of Chapter 1 |
+
+## What comes next
+
+This is the last chapter. The chain of Part IV will run for the next season as it is: set `LIVE_SEASON_START` at the
+top of `daily.py` to the season's first day, let the scheduled task fetch the days, and when the season ends, run the
+checklist again. If a check fails, the chapter that made it says where to look.

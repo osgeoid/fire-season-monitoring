@@ -1,0 +1,246 @@
+---
+title: "Chapter 16: Tiles for the web"
+glance:
+  build: "the 2019 season as web tiles: a folder of PNG tiles with a Leaflet page, the same tiles in one MBTiles file, and vector tiles of the kabupaten, the fire events and the detections, each layer with its own zoom range; every tile count checked against the formula for the extent and the zoom levels"
+  needs: "the outputs of the fire season script for July to November (Chapter 13)"
+  time: "about 90 minutes"
+  level: "advanced"
+---
+
+# Chapter 16: Tiles for the web
+
+Part V asks who else can use the work, and what it cannot say. The bulletin of Chapter 15 is a page for people who
+read pages. A web map lets the reader move and zoom, and a web map is drawn from **tiles**: square pictures, or
+squares of data, cut at fixed zoom levels, so that a browser downloads only the squares it shows. QGIS writes both
+kinds itself, with no server: **raster tiles**, pictures of the map as QGIS draws it, and **vector tiles**, the
+features themselves, which the browser styles.
+
+Tiles multiply. Each zoom level has four times as many as the one before, and a province that fits in four tiles at
+zoom 5 needs 46,566 at zoom 14. This chapter works out the number before generating anything, and checks every
+output against it.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- compute which tiles cover an extent at a zoom level, and how many there are, with an expression;
+- generate raster XYZ tiles to a folder with a Leaflet page, and to one MBTiles file;
+- read an MBTiles file as the database it is, and know why its rows are numbered upside down;
+- write vector tiles with a zoom range for each layer, and see why they are fewer than the formula;
+- open tiles back in QGIS and check what was written.
+
+## 1. Tiles, zoom levels and a formula
+
+Web tiles use Web Mercator, EPSG:3857. At zoom 0 the whole earth is one tile of 256 × 256 pixels; at zoom *z* it is
+2^*z* × 2^*z* tiles, and a tile is named by its zoom and two numbers, *x* from the west and *y* from the north, which
+is the `{z}/{x}/{y}.png` of a tile address (ledger L47). The OpenStreetMap wiki gives the numbers of the tile that
+holds a point (ledger L47):
+
+- *n* = 2^*z*
+- *x* = *n* × (lon + 180) / 360
+- *y* = *n* × (1 − ln(tan(lat) + sec(lat)) / π) / 2
+
+each rounded down. The tiles that cover an extent run from the *x* of its west edge to the *x* of its east edge, and
+from the *y* of its north edge to the *y* of its south edge.
+
+Try it in any expression box, for example the Field Calculator's preview, with the extent of the kabupaten in
+EPSG:4326, 110.7326 to 115.8494 E and 3.5427 S to 0.7910 N (ledger L21), at zoom 11:
+
+```
+floor((110.7326 + 180) / 360 * 2^11)
+floor((115.8494 + 180) / 360 * 2^11)
+floor((1 - ln(tan(radians(0.7910)) + 1 / cos(radians(0.7910))) / pi()) / 2 * 2^11)
+floor((1 - ln(tan(radians(-3.5427)) + 1 / cos(radians(-3.5427))) / pi()) / 2 * 2^11)
+```
+
+The previews are 1653, 1683, 1019 and 1044: 31 columns and 26 rows, 806 tiles (ledger L46). The same for every zoom:
+
+| Zoom | Columns × rows | Tiles | Tile width at the equator |
+|---|---|---|---|
+| 5 | 2 × 2 | 4 | 1,252 km |
+| 6 | 2 × 2 | 4 | 626 km |
+| 7 | 3 × 3 | 9 | 313 km |
+| 8 | 5 × 4 | 20 | 157 km |
+| 9 | 8 × 8 | 64 | 78 km |
+| 10 | 16 × 14 | 224 | 39 km |
+| 11 | 31 × 26 | 806 | 19.6 km |
+| 12 | 60 × 51 | 3,060 | 9.8 km |
+| 13 | 118 × 100 | 11,800 | 4.9 km |
+| 14 | 234 × 199 | 46,566 | 2.4 km |
+
+Zooms 5 to 11 together are 1,131 tiles; zooms 0 to 14, 62,568 (ledger L46). Each step down the table roughly
+quadruples the count, and the time and the disk with it. A fire event of Chapter 6 has a median outline of 0.45 km²
+(ledger L30), about nine pixels across at zoom 11, where a pixel is 76 m. This chapter stops raster tiles at 11 and
+vector tiles at 12.
+
+## 2. A map for the web
+
+Raster tiles are pictures of the map, so the map comes first. In a new project add, from bottom to top:
+
+- `kalteng_peat_cifor.tif`, **Paletted/Unique values** with one class, value 1, a light beige;
+- `kabupaten`, no fill, a grey outline, labelled with `kabupaten` and a white buffer;
+- `events_off_peat` and `events_on_peat` of Chapter 13 (July to November), orange and brown fills.
+
+The tile algorithms draw **all visible layers** of the project (ledger L46). Hide a layer and it is not in the
+tiles. Save the project as `season_web.qgz`.
+
+## 3. Raster tiles in a folder
+
+**Processing Toolbox > Raster tools > Generate XYZ tiles (Directory)**:
+
+- **Extent**: **Calculate from Layer > kabupaten**;
+- **Minimum zoom** 5, **Maximum zoom** 11;
+- **Background color** transparent (the default), **Tile format** PNG, **Tile width** and **Tile height** 256;
+- **Output directory** `kalteng/web/xyz`, **Output HTML (Leaflet)** `kalteng/web/season.html`;
+- under **Advanced Parameters**, **Leaflet HTML output title** `Fire season 2019, Kalimantan Tengah` and
+  **Leaflet HTML output attribution** with the sources (section 7).
+
+![The dialog of Generate XYZ tiles (Directory).](images/16-dialog.png){fig-alt="The dialog of Generate XYZ tiles (Directory). Extent: the box of the kabupaten in EPSG:4326, from 110.7326 to 115.8494 east and 3.5427 south to 0.7910 north. Minimum zoom 5, Maximum zoom 11. Background color: transparent. Tile format PNG, Tile width 256, Tile height 256, and below them Use inverted tile Y axis (TMS convention), not ticked. On the right, the help: the algorithm generates XYZ raster tiles from the current project, renders all visible map layers into them across the extent and zoom range, and can write a Leaflet HTML page to preview them."}
+
+It ran in 6.3 to 6.5 s here and wrote 1,131 PNG files, 7.3 MB, in one folder per zoom, `5` to `11`, each with one
+folder per column (ledger L46). Count the files of each zoom folder: they are the numbers of the table in section 1,
+zoom by zoom.
+
+**Skip empty tiles**, under **Advanced Parameters**, leaves out the tiles with nothing drawn on them. With it, 1,074
+files in one run and 1,070 in another, all of the difference at zooms 9 to 11; without it the count was 1,131 both
+times (ledger L46). The browser shows nothing where a tile is missing, so the map looks the same.
+
+### The Leaflet page
+
+The HTML file is a complete web page: it loads Leaflet 1.9.4 from `unpkg.com`, centres the map on the province at
+zoom 8, allows zooms 5 to 11 and shows the attribution in the corner (ledger L46). Open it in a browser:
+
+![The tiles in the Leaflet page that QGIS wrote.](images/16-leaflet.png){fig-alt="A web page filled by the map at zoom 8: the kabupaten of Kalimantan Tengah outlined in dark grey with their names, peat in light tan, fire events off peat in orange and on peat in brown, most of them in the south, in Kotawaringin Timur, Pulang Pisau and Kapuas. Zoom buttons, plus and minus, at the top left. At the bottom right the attribution: Fire events from NASA FIRMS VIIRS; peat CIFOR (CC BY 4.0); boundaries BIG. Barito Utara, Barito Selatan and Barito Timur each appear twice."}
+
+Some names appear twice, Barito Utara, Barito Selatan and Barito Timur among them (the picture above). In raster
+tiles the labels are part of the pictures: where they fall is decided when the tiles are made, and the browser cannot
+move them.
+
+One line of it needs changing before the page goes anywhere else. The tile address is the full path on this computer,
+`file:///C:/.../xyz/{z}/{x}/{y}.png` (ledger L46), so on any other computer the map is empty. Make it relative,
+`xyz/{z}/{x}/{y}.png`, and copy the page and the `xyz` folder side by side to any web server. Nothing else is needed:
+the server only hands out files.
+
+## 4. Raster tiles in one file
+
+A thousand small files are slow to copy and awkward to send. **Generate XYZ tiles (MBTiles)** takes the same
+parameters and writes one file, `season.mbtiles`: 8.0 MB, in 1.5 to 1.6 s (ledger L46).
+
+MBTiles is SQLite, so any SQLite tool reads it; the check of this chapter uses Python's `sqlite3`. It has two tables
+(ledger L46):
+
+- `tiles`, one row per tile: `zoom_level`, `tile_column`, `tile_row`, `tile_data` (the PNG itself). Per zoom the
+  rows are the numbers of section 1, 1,131 in all;
+- `metadata`, name and value: `format` png, `minzoom` 5, `maxzoom` 11, `bounds` of the extent, and `name`.
+
+The rows are upside down. The MBTiles specification numbers rows the TMS way, from the south, so the row of tile
+*y* is 2^*z* − 1 − *y* (ledger L47). The tile in the middle of the province at zoom 11, `11/1668/1031.png` in the
+folder, is the row with `tile_column` 1668 and `tile_row` 1016, not 1031 (ledger L46). A program that reads the file
+by hand and forgets this shows the map with its tiles in the wrong rows.
+
+QGIS opens `season.mbtiles` through GDAL: drag it onto the map, or **Layer > Add Layer > Add Raster Layer…**. It is
+one raster of 7,451 by 6,315 pixels with four bands, in EPSG:3857 (ledger L46).
+
+## 5. Vector tiles
+
+A raster tile is a picture: the reader cannot click an event and ask when it started. A **vector tile** holds the
+features that fall in the tile, with their attributes. The browser draws them, so the same tiles can be styled in many
+ways.
+
+**Processing Toolbox > Vector tiles > Write Vector Tiles (MBTiles)**:
+
+- **Input layers**: click **…**. A panel lists the layers of the project; tick four and give each, with **Configure
+  Layer…**, its zoom range and the name it will have in the tiles: `kabupaten` 4 to 12, `events_on_peat` and
+  `events_off_peat` 6 to 12, and the 181,386 detections of Chapter 13 10 to 12 as `detections`;
+- **Minimum zoom level** 4, **Maximum zoom level** 12; **Extent** from `kabupaten`;
+- **Metadata: Name** and **Metadata: Attribution**.
+
+![The layers of Write Vector Tiles, each with its own zoom range.](images/16-writer.png){fig-alt="The Input layers panel of Write Vector Tiles (MBTiles), opened from the dialog with a back arrow at its top. Four ticked layers: kabupaten [zoom 4...12] [name: kabupaten], events on peat [zoom 6...12] [name: events_on_peat], events off peat [zoom 6...12] [name: events_off_peat] and detections with peat [zoom 10...12] [name: detections]. Beside the list the buttons Select All, Clear Selection, Toggle Selection, Configure Layer…, Copy Layer and OK. On the right, the help: the algorithm exports one or more vector layers to vector tiles, a format made for fast map rendering and small data size."}
+
+It took 98 to 117 s in two runs and wrote 41.3 MB (ledger L46). Count the tiles per zoom:
+
+| Zoom | Vector tiles | Formula |
+|---|---|---|
+| 4 | 4 | 4 |
+| 6 | 3 | 4 |
+| 8 | 17 | 20 |
+| 10 | 140 | 224 |
+| 11 | 488 | 806 |
+| 12 | 1,789 | 3,060 |
+
+A vector tile is written only where there is a feature, so the count is below the formula, more so the deeper the
+zoom. The zoom range of each layer is kept: tiles below zoom 10 hold no detection (ledger L46).
+
+The detections are what makes the file large. Written alone, zooms 10 to 12, they are 38.0 MB in 76 s, of the
+41.3 MB (ledger L46). One point per detection at zoom 12 is a choice to think about twice: for a web map of the
+season, the events may be enough.
+
+**Which tiles hold a detection?** Count it from the points: transform each detection to EPSG:3857 and apply the
+formula. At zoom 12 the points fall in 1,274 tiles, but the writer wrote 1,327 (ledger L46). The difference is a
+margin: a vector tile also takes the features just beyond its edge. Count the tiles whose square, widened by 1/16 of a
+tile on every side, holds a point: 1,327 at zoom 12, exactly; at zooms 10 and 11 the two counts differ by one tile
+(ledger L46).
+
+### Open them in QGIS
+
+Drag `season_vector.mbtiles` onto the map, or **Layer > Add Layer > Add Vector Tile Layer…**. QGIS reads the zoom
+range, 4 to 12, from the file. Its first style has three rules, **Polygons**, **Lines** and **Points**, with no layer
+named, so every layer of the tiles is drawn in one colour (ledger L46). The names given in the writer are what a style
+uses. In **Layer Properties > Symbology** each rule has a **Layer** column, the name of the layer of the tiles it
+draws; the picture below has one rule for each of `kabupaten`, `events_on_peat`, `events_off_peat` and `detections`,
+each with its own symbol. **Min. Zoom**, **Max. Zoom** and **Filter** narrow a rule further.
+
+![Symbology of the vector tile layer: one rule per layer of the tiles, matched by the name given in the writer.](images/16-style.png){fig-alt="The Symbology page of Layer Properties for season_vector. A table of four rules with the columns Label, Layer, Min. Zoom, Max. Zoom and Filter: kabupaten with a white symbol on layer kabupaten, events on peat in brown on events_on_peat, events off peat in orange on events_off_peat, and detections with a small dot on detections; the zoom columns are empty and every filter reads (no filter). Below are the buttons to add, remove and edit a rule and the text Current zoom: 10, then Layer Rendering with Opacity 100.0% and Blending mode Normal."}
+
+![The vector tiles in QGIS: the detections, the events and the kabupaten, styled by layer.](images/16-vector.png){fig-alt="The QGIS window at 1:339,780 in EPSG:3857, with the layer season_vector over the peat raster; the other layers are switched off. Peat fills most of the map in light tan with white gaps. Fire events on peat are drawn in brown and those off peat in orange, large polygons at the top left, in the centre and down the right side, covered by small purple dots, the detections. Dark grey lines are the kabupaten borders."}
+
+One thing is wrong in QGIS 4.4. The tiles carry the names given in the writer: `kabupaten`, `events_on_peat`,
+`events_off_peat`, `detections`. The `json` row of the `metadata` table, which the MBTiles specification says lists
+each layer by its ID (ledger L47), names them by the names the layers had in the QGIS project instead: `events on
+peat`, and for the detections `detections_with_peat_province`, the layer's name in the check of this chapter (ledger
+L46). A web map that builds its style from the metadata looks for layers that are not in the tiles. Give the QGIS
+layers the names you want in the tiles before you write them, and the two agree.
+
+## 6. Check: the tiles against the formula
+
+| Output | Zooms | Written | Formula | Ledger |
+|---|---|---|---|---|
+| Directory, all tiles | 5 to 11 | 1,131 files, equal at every zoom | 1,131 | L46 |
+| Directory, Skip empty tiles | 5 to 11 | 1,074 and 1,070 in two runs | 1,131 | L46 |
+| MBTiles | 5 to 11 | 1,131 rows, equal at every zoom | 1,131 | L46 |
+| Vector tiles, detections alone | 12 | 1,327 | 1,274 holding a point; 1,327 with a margin of 1/16 | L46 |
+
+A count worked out before the run, and the same count read from what the run wrote: if they disagree, the extent or
+the zoom range is not what you think it is.
+
+## 7. Credit on the map
+
+A web map travels without the chapter around it, so the credits go on the map. Leaflet shows the attribution of the
+tile layer in the corner; vector tiles carry it in their metadata. The sources of this map ask for it: FIRMS asks
+for an acknowledgment of NASA's Fire Information for Resource Management System (ledger L4), the peat map is under
+CC BY 4.0, which requires attribution to CIFOR (ledger L8), and the boundaries are from BIG, which states no licence
+(ledger L2). Tiles of the detections republish NASA's data in another form; tiles of the boundaries republish BIG's.
+
+## Checkpoint
+
+You are ready for Chapter 17 when all of these are true:
+
+1. The expression for zoom 11 gives 1653, 1683, 1019 and 1044.
+2. `web/xyz` holds seven zoom folders and 1,131 PNG files.
+3. `season.html`, with a relative tile address, shows the map in a browser.
+4. `season.mbtiles` has 806 rows of `zoom_level` 11.
+5. `season_vector.mbtiles` opens as a vector tile layer with zooms 4 to 12.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A layer is missing from the tiles | it was hidden in the project | the tile algorithms draw the visible layers only |
+| The Leaflet page is blank on another computer | the tile address is a `file:///` path | a relative address, `xyz/{z}/{x}/{y}.png` |
+| Tiles read from the MBTiles file are in the wrong rows | MBTiles numbers rows from the south | row = 2^*z* − 1 − *y* |
+| A web style finds no layers in the vector tiles | the metadata names the QGIS layers, the tiles use the writer's names | name the QGIS layers as the tiles should be named |
+| Generating takes far longer than expected | one zoom more is four times the tiles | count them with the formula first |
+| The vector tiles are tens of MB | every detection is a feature at every zoom of its range | fewer zooms for the points, or leave them out |
+
+## What comes next
+
+Tiles are made once. The daily chain runs every morning, and the season grows every day it runs. Chapter 17 times it
+step by step and finds where the minutes go.

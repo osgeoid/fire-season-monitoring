@@ -1,0 +1,419 @@
+id_mendagri;provinsi;tahun;luas_ha
+11;Aceh;2015;913,27
+11;Aceh;2016;9.158,45
+11;Aceh;2017;3.865,16
+11;Aceh;2018;1.284,70
+11;Aceh;2019;730,00
+11;Aceh;2020;1.078,00
+11;Aceh;2021;1.267,00
+11;Aceh;2022;3.716,00
+11;Aceh;2023;1.936,86
+11;Aceh;2024;7.257,35
+11;Aceh;2025;8.924,98
+12;Sumatera Utara;2015;6.010,92
+12;Sumatera Utara;2016;33.028,62
+12;Sumatera Utara;2017;767,98
+12;Sumatera Utara;2018;3.678,79
+12;Sumatera Utara;2019;2.514,00
+12;Sumatera Utara;2020;3.744,00
+12;Sumatera Utara;2021;4.078,00
+12;Sumatera Utara;2022;7.516,00
+12;Sumatera Utara;2023;2.113,75
+12;Sumatera Utara;2024;7.032,27
+12;Sumatera Utara;2025;38.175,23
+13;Sumatera Barat;2015;3.940,14
+13;Sumatera Barat;2016;2.629,82
+13;Sumatera Barat;2017;2.227,43
+13;Sumatera Barat;2018;2.421,90
+13;Sumatera Barat;2019;2.133,00
+13;Sumatera Barat;2020;1.573,00
+13;Sumatera Barat;2021;2.068,00
+13;Sumatera Barat;2022;9.832,00
+13;Sumatera Barat;2023;4.885,13
+13;Sumatera Barat;2024;3.052,20
+13;Sumatera Barat;2025;8.145,45
+14;Riau;2015;183.808,59
+14;Riau;2016;85.219,51
+14;Riau;2017;6.866,09
+14;Riau;2018;37.236,27
+14;Riau;2019;90.550,00
+14;Riau;2020;15.442,00
+14;Riau;2021;8.970,00
+14;Riau;2022;4.915,00
+14;Riau;2023;7.267,03
+14;Riau;2024;11.027,96
+14;Riau;2025;21.843,73
+15;Jambi;2015;115.634,34
+15;Jambi;2016;8.281,25
+15;Jambi;2017;109,17
+15;Jambi;2018;1.577,75
+15;Jambi;2019;56.593,00
+15;Jambi;2020;1.002,00
+15;Jambi;2021;540,00
+15;Jambi;2022;918,00
+15;Jambi;2023;6.539,68
+15;Jambi;2024;5.636,69
+15;Jambi;2025;3.566,22
+16;Sumatera Selatan;2015;646.298,80
+16;Sumatera Selatan;2016;8.784,91
+16;Sumatera Selatan;2017;3.625,66
+16;Sumatera Selatan;2018;16.226,60
+16;Sumatera Selatan;2019;336.798,00
+16;Sumatera Selatan;2020;950,00
+16;Sumatera Selatan;2021;5.245,00
+16;Sumatera Selatan;2022;3.723,00
+16;Sumatera Selatan;2023;132.082,86
+16;Sumatera Selatan;2024;15.422,48
+16;Sumatera Selatan;2025;5.939,74
+17;Bengkulu;2015;931,76
+17;Bengkulu;2016;1.000,39
+17;Bengkulu;2017;131,04
+17;Bengkulu;2018;8,82
+17;Bengkulu;2019;11,00
+17;Bengkulu;2020;221,00
+17;Bengkulu;2021;93,00
+17;Bengkulu;2022;1.620,00
+17;Bengkulu;2023;75,94
+17;Bengkulu;2024;355,05
+17;Bengkulu;2025;2.543,98
+18;Lampung;2015;71.326,49
+18;Lampung;2016;3.201,24
+18;Lampung;2017;6.177,79
+18;Lampung;2018;15.156,22
+18;Lampung;2019;35.546,00
+18;Lampung;2020;1.358,00
+18;Lampung;2021;5.411,00
+18;Lampung;2022;7.989,00
+18;Lampung;2023;6.506,67
+18;Lampung;2024;13.242,01
+18;Lampung;2025;3.796,05
+19;Bangka Belitung;2015;19.770,81
+19;Bangka Belitung;2016;0,00
+19;Bangka Belitung;2017;0,00
+19;Bangka Belitung;2018;2.055,67
+19;Bangka Belitung;2019;4.778,00
+19;Bangka Belitung;2020;576,00
+19;Bangka Belitung;2021;385,00
+19;Bangka Belitung;2022;328,00
+19;Bangka Belitung;2023;4.752,98
+19;Bangka Belitung;2024;2.915,46
+19;Bangka Belitung;2025;1.670,23
+21;Kepulauan Riau;2015;
+21;Kepulauan Riau;2016;67,36
+21;Kepulauan Riau;2017;19,61
+21;Kepulauan Riau;2018;320,96
+21;Kepulauan Riau;2019;6.134,00
+21;Kepulauan Riau;2020;8.805,00
+21;Kepulauan Riau;2021;1.588,00
+21;Kepulauan Riau;2022;23,00
+21;Kepulauan Riau;2023;724,26
+21;Kepulauan Riau;2024;1.498,66
+21;Kepulauan Riau;2025;356,53
+31;DKI Jakarta;2015;
+31;DKI Jakarta;2016;0,00
+31;DKI Jakarta;2017;0,00
+31;DKI Jakarta;2018;0,00
+31;DKI Jakarta;2019;0,00
+31;DKI Jakarta;2020;0,00
+31;DKI Jakarta;2021;0,00
+31;DKI Jakarta;2022;0,00
+31;DKI Jakarta;2023;0,00
+31;DKI Jakarta;2024;0,51
+31;DKI Jakarta;2025;0,00
+32;Jawa Barat;2015;2.886,03
+32;Jawa Barat;2016;0,00
+32;Jawa Barat;2017;648,11
+32;Jawa Barat;2018;4.104,51
+32;Jawa Barat;2019;9.552,00
+32;Jawa Barat;2020;2.344,00
+32;Jawa Barat;2021;1.299,00
+32;Jawa Barat;2022;2.005,00
+32;Jawa Barat;2023;11.524,80
+32;Jawa Barat;2024;4.548,58
+32;Jawa Barat;2025;1.610,64
+33;Jawa Tengah;2015;2.471,70
+33;Jawa Tengah;2016;0,00
+33;Jawa Tengah;2017;6.028,48
+33;Jawa Tengah;2018;331,67
+33;Jawa Tengah;2019;4.782,00
+33;Jawa Tengah;2020;7.516,00
+33;Jawa Tengah;2021;599,00
+33;Jawa Tengah;2022;107,00
+33;Jawa Tengah;2023;9.965,59
+33;Jawa Tengah;2024;3.726,78
+33;Jawa Tengah;2025;1.372,29
+34;Yogyakarta;2015;
+34;Yogyakarta;2016;0,00
+34;Yogyakarta;2017;0,00
+34;Yogyakarta;2018;0,00
+34;Yogyakarta;2019;23,00
+34;Yogyakarta;2020;181,00
+34;Yogyakarta;2021;0,00
+34;Yogyakarta;2022;0,00
+34;Yogyakarta;2023;119,91
+34;Yogyakarta;2024;51,91
+34;Yogyakarta;2025;0,00
+35;Jawa Timur;2015;7.966,79
+35;Jawa Timur;2016;0,00
+35;Jawa Timur;2017;5.116,43
+35;Jawa Timur;2018;8.886,39
+35;Jawa Timur;2019;23.655,00
+35;Jawa Timur;2020;19.148,00
+35;Jawa Timur;2021;15.458,00
+35;Jawa Timur;2022;2.380,00
+35;Jawa Timur;2023;49.498,32
+35;Jawa Timur;2024;20.957,17
+35;Jawa Timur;2025;10.667,23
+36;Banten;2015;250,02
+36;Banten;2016;0,00
+36;Banten;2017;0,00
+36;Banten;2018;0,00
+36;Banten;2019;9,00
+36;Banten;2020;2,00
+36;Banten;2021;0,00
+36;Banten;2022;0,00
+36;Banten;2023;1,01
+36;Banten;2024;362,83
+36;Banten;2025;4,44
+51;Bali;2015;373,46
+51;Bali;2016;0,00
+51;Bali;2017;370,80
+51;Bali;2018;1.013,76
+51;Bali;2019;373,00
+51;Bali;2020;29,00
+51;Bali;2021;3,00
+51;Bali;2022;0,00
+51;Bali;2023;2.011,27
+51;Bali;2024;316,36
+51;Bali;2025;93,08
+52;Nusa Tenggara Barat;2015;2.565,71
+52;Nusa Tenggara Barat;2016;706,07
+52;Nusa Tenggara Barat;2017;33.120,81
+52;Nusa Tenggara Barat;2018;14.461,38
+52;Nusa Tenggara Barat;2019;60.234,00
+52;Nusa Tenggara Barat;2020;29.157,00
+52;Nusa Tenggara Barat;2021;101.173,00
+52;Nusa Tenggara Barat;2022;30.567,00
+52;Nusa Tenggara Barat;2023;66.716,43
+52;Nusa Tenggara Barat;2024;46.189,73
+52;Nusa Tenggara Barat;2025;27.834,73
+53;Nusa Tenggara Timur;2015;85.430,86
+53;Nusa Tenggara Timur;2016;8.968,09
+53;Nusa Tenggara Timur;2017;38.326,09
+53;Nusa Tenggara Timur;2018;57.428,79
+53;Nusa Tenggara Timur;2019;136.920,00
+53;Nusa Tenggara Timur;2020;114.719,00
+53;Nusa Tenggara Timur;2021;137.343,00
+53;Nusa Tenggara Timur;2022;70.637,00
+53;Nusa Tenggara Timur;2023;102.536,89
+53;Nusa Tenggara Timur;2024;113.089,51
+53;Nusa Tenggara Timur;2025;118.409,43
+61;Kalimantan Barat;2015;93.515,80
+61;Kalimantan Barat;2016;9.174,19
+61;Kalimantan Barat;2017;7.467,33
+61;Kalimantan Barat;2018;68.422,03
+61;Kalimantan Barat;2019;151.919,00
+61;Kalimantan Barat;2020;7.646,00
+61;Kalimantan Barat;2021;20.590,00
+61;Kalimantan Barat;2022;21.836,00
+61;Kalimantan Barat;2023;111.848,43
+61;Kalimantan Barat;2024;24.154,63
+61;Kalimantan Barat;2025;26.702,81
+62;Kalimantan Tengah;2015;583.833,44
+62;Kalimantan Tengah;2016;6.148,42
+62;Kalimantan Tengah;2017;1.743,82
+62;Kalimantan Tengah;2018;47.432,57
+62;Kalimantan Tengah;2019;317.749,00
+62;Kalimantan Tengah;2020;7.681,00
+62;Kalimantan Tengah;2021;3.653,00
+62;Kalimantan Tengah;2022;1.554,00
+62;Kalimantan Tengah;2023;165.896,44
+62;Kalimantan Tengah;2024;11.459,89
+62;Kalimantan Tengah;2025;4.803,97
+63;Kalimantan Selatan;2015;196.516,77
+63;Kalimantan Selatan;2016;2.331,96
+63;Kalimantan Selatan;2017;8.290,34
+63;Kalimantan Selatan;2018;98.637,99
+63;Kalimantan Selatan;2019;137.848,00
+63;Kalimantan Selatan;2020;4.017,00
+63;Kalimantan Selatan;2021;8.625,00
+63;Kalimantan Selatan;2022;429,00
+63;Kalimantan Selatan;2023;190.394,58
+63;Kalimantan Selatan;2024;4.993,88
+63;Kalimantan Selatan;2025;11.896,38
+64;Kalimantan Timur;2015;69.352,96
+64;Kalimantan Timur;2016;43.136,78
+64;Kalimantan Timur;2017;676,38
+64;Kalimantan Timur;2018;27.893,20
+64;Kalimantan Timur;2019;68.524,00
+64;Kalimantan Timur;2020;5.221,00
+64;Kalimantan Timur;2021;3.029,00
+64;Kalimantan Timur;2022;373,00
+64;Kalimantan Timur;2023;39.494,41
+64;Kalimantan Timur;2024;22.570,50
+64;Kalimantan Timur;2025;9.573,14
+65;Kalimantan Utara;2015;14.506,20
+65;Kalimantan Utara;2016;2.107,21
+65;Kalimantan Utara;2017;82,22
+65;Kalimantan Utara;2018;627,71
+65;Kalimantan Utara;2019;8.559,00
+65;Kalimantan Utara;2020;1.721,00
+65;Kalimantan Utara;2021;1.678,00
+65;Kalimantan Utara;2022;370,00
+65;Kalimantan Utara;2023;796,36
+65;Kalimantan Utara;2024;2.429,21
+65;Kalimantan Utara;2025;2.740,97
+71;Sulawesi Utara;2015;4.861,31
+71;Sulawesi Utara;2016;2.240,47
+71;Sulawesi Utara;2017;103,04
+71;Sulawesi Utara;2018;326,39
+71;Sulawesi Utara;2019;4.574,00
+71;Sulawesi Utara;2020;177,00
+71;Sulawesi Utara;2021;579,00
+71;Sulawesi Utara;2022;469,00
+71;Sulawesi Utara;2023;2.531,44
+71;Sulawesi Utara;2024;651,68
+71;Sulawesi Utara;2025;6,51
+72;Sulawesi Tengah;2015;31.679,88
+72;Sulawesi Tengah;2016;11.744,40
+72;Sulawesi Tengah;2017;1.310,19
+72;Sulawesi Tengah;2018;4.147,28
+72;Sulawesi Tengah;2019;11.551,00
+72;Sulawesi Tengah;2020;2.555,00
+72;Sulawesi Tengah;2021;3.133,00
+72;Sulawesi Tengah;2022;3.704,00
+72;Sulawesi Tengah;2023;10.844,28
+72;Sulawesi Tengah;2024;4.920,70
+72;Sulawesi Tengah;2025;4.578,34
+73;Sulawesi Selatan;2015;10.074,32
+73;Sulawesi Selatan;2016;438,40
+73;Sulawesi Selatan;2017;1.035,51
+73;Sulawesi Selatan;2018;1.741,27
+73;Sulawesi Selatan;2019;15.697,00
+73;Sulawesi Selatan;2020;1.902,00
+73;Sulawesi Selatan;2021;916,00
+73;Sulawesi Selatan;2022;997,00
+73;Sulawesi Selatan;2023;6.489,26
+73;Sulawesi Selatan;2024;3.522,91
+73;Sulawesi Selatan;2025;3.539,24
+74;Sulawesi Tenggara;2015;31.763,54
+74;Sulawesi Tenggara;2016;72,42
+74;Sulawesi Tenggara;2017;3.313,68
+74;Sulawesi Tenggara;2018;8.594,67
+74;Sulawesi Tenggara;2019;16.929,00
+74;Sulawesi Tenggara;2020;3.206,00
+74;Sulawesi Tenggara;2021;2.124,00
+74;Sulawesi Tenggara;2022;3.098,00
+74;Sulawesi Tenggara;2023;18.736,47
+74;Sulawesi Tenggara;2024;1.629,74
+74;Sulawesi Tenggara;2025;7.051,24
+75;Gorontalo;2015;5.225,89
+75;Gorontalo;2016;737,91
+75;Gorontalo;2017;0,00
+75;Gorontalo;2018;158,65
+75;Gorontalo;2019;1.909,00
+75;Gorontalo;2020;80,00
+75;Gorontalo;2021;163,00
+75;Gorontalo;2022;101,00
+75;Gorontalo;2023;666,33
+75;Gorontalo;2024;767,03
+75;Gorontalo;2025;89,86
+76;Sulawesi Barat;2015;4.989,38
+76;Sulawesi Barat;2016;4.133,98
+76;Sulawesi Barat;2017;188,13
+76;Sulawesi Barat;2018;978,38
+76;Sulawesi Barat;2019;3.029,00
+76;Sulawesi Barat;2020;569,00
+76;Sulawesi Barat;2021;886,00
+76;Sulawesi Barat;2022;488,00
+76;Sulawesi Barat;2023;2.132,31
+76;Sulawesi Barat;2024;994,74
+76;Sulawesi Barat;2025;1.079,43
+81;Maluku;2015;43.281,45
+81;Maluku;2016;7.834,54
+81;Maluku;2017;3.918,12
+81;Maluku;2018;14.906,44
+81;Maluku;2019;27.211,00
+81;Maluku;2020;20.270,00
+81;Maluku;2021;11.807,00
+81;Maluku;2022;14.954,00
+81;Maluku;2023;45.999,39
+81;Maluku;2024;13.404,83
+81;Maluku;2025;21.935,97
+82;Maluku Utara;2015;13.261,10
+82;Maluku Utara;2016;103,11
+82;Maluku Utara;2017;31,10
+82;Maluku Utara;2018;69,54
+82;Maluku Utara;2019;2.781,00
+82;Maluku Utara;2020;59,00
+82;Maluku Utara;2021;108,00
+82;Maluku Utara;2022;171,00
+82;Maluku Utara;2023;542,18
+82;Maluku Utara;2024;102,57
+82;Maluku Utara;2025;27,53
+91;Papua;2015;350.005,30
+91;Papua;2016;186.571,60
+91;Papua;2017;28.767,38
+91;Papua;2018;88.626,84
+91;Papua;2019;108.110,00
+91;Papua;2020;28.277,00
+91;Papua;2021;15.979,00
+91;Papua;2022;8.336,00
+91;Papua;2023;604,01
+91;Papua;2024;544,19
+91;Papua;2025;199,74
+92;Papua Barat;2015;7.964,41
+92;Papua Barat;2016;542,09
+92;Papua Barat;2017;1.156,03
+92;Papua Barat;2018;509,50
+92;Papua Barat;2019;1.533,00
+92;Papua Barat;2020;5.716,00
+92;Papua Barat;2021;77,00
+92;Papua Barat;2022;1.738,00
+92;Papua Barat;2023;259,03
+92;Papua Barat;2024;198,85
+92;Papua Barat;2025;1.228,72
+93;Papua Selatan;2015;
+93;Papua Selatan;2016;
+93;Papua Selatan;2017;
+93;Papua Selatan;2018;0,00
+93;Papua Selatan;2019;0,00
+93;Papua Selatan;2020;0,00
+93;Papua Selatan;2021;0,00
+93;Papua Selatan;2022;0,00
+93;Papua Selatan;2023;150.813,34
+93;Papua Selatan;2024;27.182,19
+93;Papua Selatan;2025;8.107,91
+94;Papua Tengah;2015;
+94;Papua Tengah;2016;
+94;Papua Tengah;2017;
+94;Papua Tengah;2018;0,00
+94;Papua Tengah;2019;0,00
+94;Papua Tengah;2020;0,00
+94;Papua Tengah;2021;0,00
+94;Papua Tengah;2022;0,00
+94;Papua Tengah;2023;2.593,91
+94;Papua Tengah;2024;104,02
+94;Papua Tengah;2025;242,18
+95;Papua Pegunungan;2015;
+95;Papua Pegunungan;2016;
+95;Papua Pegunungan;2017;
+95;Papua Pegunungan;2018;0,00
+95;Papua Pegunungan;2019;0,00
+95;Papua Pegunungan;2020;0,00
+95;Papua Pegunungan;2021;0,00
+95;Papua Pegunungan;2022;0,00
+95;Papua Pegunungan;2023;787,11
+95;Papua Pegunungan;2024;461,56
+95;Papua Pegunungan;2025;672,06
+96;Papua Barat Daya;2015;
+96;Papua Barat Daya;2016;
+96;Papua Barat Daya;2017;
+96;Papua Barat Daya;2018;0,00
+96;Papua Barat Daya;2019;0,00
+96;Papua Barat Daya;2020;0,00
+96;Papua Barat Daya;2021;0,00
+96;Papua Barat Daya;2022;0,00
+96;Papua Barat Daya;2023;504,24
+96;Papua Barat Daya;2024;28,42
+96;Papua Barat Daya;2025;189,12

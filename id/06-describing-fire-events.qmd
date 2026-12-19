@@ -1,0 +1,197 @@
+---
+title: "Bab 6: Mendeskripsikan kejadian kebakaran"
+glance:
+  build: "layer `fire_events` di `kalteng.gpkg`: satu poligon per kejadian kebakaran, seluruhnya 3.003, dengan hari pertama dan terakhirnya, durasinya, jumlah deteksinya, kabupatennya, dan luas garis luarnya"
+  needs: "proyek dari Bab 5"
+  time: "sekitar 60 menit"
+  level: "lanjut"
+translated-from: c3a7269905eb
+---
+
+# Bab 6: Mendeskripsikan kejadian kebakaran
+
+Bab 5 memberi 160.244 deteksi sebuah nomor, salah satu dari 3.003 kejadian kebakaran (ledger L28). Sebuah kejadian
+masih berupa sebaran titik yang tersebar selama beberapa hari. Bab ini mengubah setiap kejadian menjadi satu baris
+tabel dan satu bentuk di peta: kapan kejadian itu mulai dan berakhir, berapa lama berlangsung, berapa deteksi yang
+dimilikinya, di mana letaknya, dan garis luar deteksi-deteksinya.
+
+Lalu bab ini membangun tabel yang sama dengan cara kedua, dengan SQL, dan membandingkan keduanya baris demi baris.
+Dengan 3.003 baris, tidak ada yang memeriksa sebuah tabel dengan membacanya; jalur kedua yang harus memberi angka yang
+sama itulah pemeriksaannya.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- meringkas banyak fitur menjadi satu per kelompok dengan algoritme Aggregate, dengan memilih sebuah agregat untuk
+  setiap field;
+- menggambar garis luar sekelompok titik dengan Convex hull, dan menyebutkan apa yang bukan merupakan garis luar itu;
+- menghitung lamanya waktu dengan ekspresi tanggal dan interval;
+- mendeskripsikan sekumpulan kejadian dengan beberapa angka yang tidak menyembunyikan bentuk distribusinya;
+- membangun tabel yang sama dengan `GROUP BY` di sebuah virtual layer dan membandingkan keduanya.
+
+## 1. Satu baris per kejadian
+
+Hanya deteksi yang memiliki kejadian yang masuk ke tabel. **Processing Toolbox > Vector selection > Extract by
+expression** pada `viirs_events`, ekspresi `"CLUSTER_ID" IS NOT NULL`, output-nya dibiarkan sebagai layer sementara:
+160.244 titik.
+
+**Processing Toolbox > Vector geometry > Aggregate** pada output itu. **Group by expression (NULL to group all
+features)**: `"CLUSTER_ID"`. Tabel **Aggregates** dimulai dengan satu baris per field layer input; tombol-tombol di
+kanannya menambah baris, menghapus baris yang dipilih, dan memindahkannya ke atas atau ke bawah. Buat tabel itu memuat
+sembilan baris ini, dengan mengisi **Source Expression**, **Aggregate Function**, **Name**, dan **Type** di setiap
+baris:
+
+| Source Expression | Aggregate Function | Name | Type |
+|---|---|---|---|
+| `"CLUSTER_ID"` | `first_value` | `event` | Integer (32 bit) |
+| `"fid"` | `count` | `n` | Integer (32 bit) |
+| `"t_utc"` | `minimum` | `t_start` | Date & Time |
+| `"t_utc"` | `maximum` | `t_end` | Date & Time |
+| `"date_wib"` | `minimum` | `first_day` | Date |
+| `"date_wib"` | `maximum` | `last_day` | Date |
+| `"date_wib"` | `count_distinct` | `days` | Integer (32 bit) |
+| `"kabupaten"` | `majority` | `kabupaten` | Text (string) |
+| `"kabupaten"` | `count_distinct` | `n_kab` | Integer (32 bit) |
+
+![Dialog Aggregate, dengan satu agregat per field tabel kejadian.](images/06-aggregate.png){fig-alt="Dialog Aggregate. Input layer Matching features [EPSG:9489], Group by expression (NULL to group all features) CLUSTER_ID. Tabel Aggregates memiliki kolom Source Expression, Aggregate Function, Delimiter, Name, Type, Length, dan Precision, serta sembilan baris: CLUSTER_ID first_value event Integer (32 bit); fid count n Integer (32 bit); t_utc minimum t_start dan maximum t_end, keduanya Date & Time; date_wib minimum first_day dan maximum last_day, keduanya Date; date_wib count_distinct days Integer (32 bit); kabupaten majority kabupaten Text (string); kabupaten count_distinct n_kab Integer (32 bit). Tombol-tombol di kanan tabel menambah, menghapus, dan memindahkan baris. Output Aggregated adalah layer sementara."}
+
+`majority` memberi kabupaten tempat sebagian besar deteksi kejadian itu jatuh; `n_kab` menyebutkan di berapa kabupaten
+deteksi-deteksinya jatuh. Jalankan: 3.003 baris, satu per kejadian, dalam sekitar 20 detik (ledger L30).
+
+Geometri setiap baris adalah semua deteksinya bersama-sama, satu multipoint. Itu belum merupakan bentuk yang dapat
+dilihat.
+
+## 2. Garis luar sebuah kejadian
+
+**Processing Toolbox > Vector geometry > Convex hull** pada layer hasil agregasi. Convex hull adalah poligon cembung
+terkecil di sekeliling titik-titik: karet gelang yang direntangkan di sekelilingnya. Algoritme ini menambahkan dua
+field, `area` dan `perimeter`, dalam satuan CRS layer, meter persegi dan meter dalam EPSG:9489 (ledger L30). Simpan ke
+`kalteng.gpkg` sebagai `fire_events`.
+
+![Kejadian kebakaran musim ini sebagai convex hull.](images/06-events.png){fig-alt="Kejadian kebakaran musim ini sebagai convex hull, garis luar oranye dengan isian oranye muda, di atas kabupaten Kalimantan Tengah yang berwarna krem. Sebagian besar hull berupa bintik kecil; yang lebih besar terletak di selatan, di sepanjang pantai dan di tenggara, tempat beberapa poligon besar saling bertumpang tindih. Di utara hanya ada hull kecil yang tersebar."}
+
+**Apa yang bukan hull.** Hull bukan area terbakar. Hull melingkupi pusat-pusat piksel deteksi dan segala sesuatu di
+antaranya, terbakar atau tidak, dan tidak mencakup bagian-bagian piksel tepi yang berada di luar pusat-pusat itu. Bab
+9 membandingkan hull dengan bekas terbakar (burn scar) yang terlihat oleh Sentinel-2. Sampai saat itu, sebut hull
+sesuai apa adanya: garis luar deteksi. Hull seluruh 3.003 kejadian berjumlah 7.383,62 km² (ledger L30), lebih dari dua
+kali 3.177 km² yang dicatat SiPongi sebagai terbakar di provinsi ini pada 2019 (317.749 ha, ledger L22); hull
+kejadian-kejadian di tempat yang sama pada waktu yang berbeda dapat saling bertumpang tindih.
+
+## 3. Durasi, ukuran, dan pertumbuhan
+
+Tambahkan tiga field ke `fire_events` dengan kalkulator field.
+
+**Durasi dalam hari**, `span_days`, **Integer (32 bit)**:
+
+```
+day("last_day" - "first_day") + 1
+```
+
+Mengurangkan satu tanggal dari tanggal lain menghasilkan sebuah interval; `day()` memberi panjangnya dalam hari. `+ 1`
+menghitung hari pertama dan hari terakhir, sehingga kejadian satu hari memiliki durasi 1. Untuk kejadian terbesar,
+dari 27 Agustus sampai 3 Oktober, hasilnya 38 (ledger L30).
+
+**Luas dalam km²**, `km2`, **Decimal number (real)**: `"area" / 1000000`.
+
+**Pertumbuhan**, `km2_per_day`, **Decimal number (real)**:
+
+```
+round("area" / 1000000 / "span_days", 2)
+```
+
+![Tabel atribut fire_events, kejadian terbesar lebih dulu.](images/06-table.png){fig-alt="Tabel atribut fire_events yang diurutkan menurut n, dari yang terbesar, dengan kolom event, n, first_day, last_day, days, kabupaten, n_kab, span_days, km2, dan km2_per_day. Baris pertama adalah kejadian 2139: 7439 deteksi, 8/27/19 sampai 10/3/19, 37 hari dengan deteksi, Pulang Pisau, 1 kabupaten, rentang 38 hari, 198.54 km², dan 5.22 km² per hari. Berikutnya kejadian 572 di Kapuas (7132, 2 kabupaten, 294.72 km²), 2690 di Kota Palangkaraya (4680), 22 di Kotawaringin Barat (4439), dan 653 di Pulang Pisau (4332, rentang 48 hari)."}
+
+**Musim dalam kejadian.** Rata-rata dari data yang menceng menyesatkan, jadi tabel ini memberi median, yaitu kejadian
+yang di tengah, di samping nilai-nilai ekstremnya:
+
+| | Median | Terbesar |
+|---|---|---|
+| deteksi per kejadian | 10 | 7.439 |
+| durasi (hari, dari hari WIB pertama sampai terakhir) | 3 | 48 |
+| luas hull | 0,45 km² | 294,7 km² |
+| pertumbuhan | 0,21 km² per hari | 9,1 km² per hari |
+
+Ledger L30. Rata-rata jumlah deteksi per kejadian adalah 53,4, lima kali mediannya: beberapa kejadian yang sangat
+besar memuat sebagian besar deteksi. 588 kejadian (19,6%) berlangsung satu hari; 347 berlangsung seminggu atau lebih
+dan 12 sebulan atau lebih. 444 kejadian memiliki setidaknya satu hari tanpa deteksi di antara hari pertama dan
+terakhirnya, yang dimungkinkan oleh jendela waktu 48 jam Bab 5.
+
+| Bulan hari pertama | Kejadian |
+|---|---|
+| Juli | 96 |
+| Agustus | 442 |
+| September | 1.711 |
+| Oktober | 449 |
+| November | 305 |
+
+Ledger L30. 57% kejadian dimulai pada September, bulan dengan 69% deteksi (ledger L24).
+
+**Kejadian terbesar.** Kejadian 2139 di Pulang Pisau: 7.439 deteksi dari 27 Agustus sampai 3 Oktober, dengan deteksi
+pada 37 dari 38 harinya, dan hull seluas 198,5 km² (ledger L30). Hull-nya pada hari pertama, dari hanya 5 deteksi,
+sudah 52,3 km²: kelima deteksi itu terletak berjauhan dan digabungkan menjadi satu kejadian oleh deteksi-deteksi pada
+hari-hari berikutnya. Pada 14 September hull-nya telah mencapai 164,0 km². Sebuah kejadian adalah rantai melalui ruang
+dan waktu; titik-titik pertamanya tidak harus berdekatan satu sama lain.
+
+**Di mana.** Menurut kabupaten tempat sebagian besar deteksinya, Seruyan memiliki kejadian terbanyak, 494, disusul
+Kapuas 472, Pulang Pisau 396, dan Kotawaringin Timur 388 (ledger L30). Pulang Pisau memiliki deteksi terbanyak (Bab 2)
+tetapi kejadian yang lebih sedikit dan lebih besar. Hanya 79 kejadian yang memiliki deteksi di lebih dari satu
+kabupaten.
+
+## 4. Pemeriksaan: tabel yang sama dengan SQL
+
+**Layer > Add Layer > Add/Edit Virtual Layer…**, dengan `viirs_events` sebagai embedded layer, **Layer name**
+`events_sql`:
+
+```sql
+SELECT CLUSTER_ID AS event,
+       count(*) AS n,
+       min(t_utc) AS t_start,
+       max(t_utc) AS t_end,
+       min(date_wib) AS first_day,
+       max(date_wib) AS last_day,
+       count(DISTINCT date_wib) AS days,
+       ST_Area(ST_ConvexHull(ST_Collect(geometry))) / 1000000 AS km2
+FROM viirs_events
+WHERE CLUSTER_ID IS NOT NULL
+GROUP BY CLUSTER_ID
+```
+
+![Tabel kejadian dengan SQL.](images/06-sql.png){fig-alt="Tabel atribut virtual layer events_sql yang diurutkan menurut n, dengan kolom event, n, t_start, t_end, first_day, last_day, days, dan km2. Baris-barisnya sesuai dengan tabel fire_events: kejadian 2139 dengan 7439 deteksi, t_start 2019-08-26T17:51:00.000Z, t_end 2019-10-02T17:57:00.000Z, 2019-08-27 sampai 2019-10-03, 37 hari, dan 198.54 km²; lalu 572, 2690, 22, dan 653 dengan angka yang sama seperti sebelumnya. Waktu-waktunya ditampilkan sebagai teks dalam bentuk ISO."}
+
+`ST_Collect` mengumpulkan titik-titik sebuah kelompok, `ST_ConvexHull` merentangkan karet gelang di sekelilingnya,
+`ST_Area` mengukurnya. Virtual layer ini memiliki 3.003 baris. Dibandingkan kejadian demi kejadian dengan
+`fire_events`, `n`, `days`, dan `km2` sesuai untuk setiap kejadian (ledger L30), dan `n` berjumlah 160.244, yaitu
+deteksi yang berada dalam kejadian di Bab 5.
+
+Satu perbedaan dalam bentuk, bukan dalam isi. Virtual layer memberi `t_start` sebagai teks,
+`2019-08-26T17:51:00.000Z`, sedangkan `fire_events` menyimpan tanggal dan waktu, karena SQLite tidak memiliki tipe
+untuk tanggal dan waktu dan virtual layer tidak menebak tipe untuk kolom hasil perhitungan (ledger L30). Hal yang sama
+berlaku untuk `first_day` dan `last_day`. Untuk memakainya dalam ekspresi, bungkus dengan `to_datetime()` atau
+`to_date()`.
+
+Untuk membandingkan kedua tabel tanpa membacanya, lihat pratinjau agregat yang sama pada keduanya: `count("event")`
+3.003, `sum("n")` 160.244, dan `sum("km2")` 7.383,62 pada masing-masing (ledger L30).
+
+## Checkpoint
+
+Anda siap untuk Bab 7 bila semua hal ini benar:
+
+1. `kalteng.gpkg` memuat `fire_events`, 3.003 poligon dalam EPSG:9489.
+2. `sum("n")` pada `fire_events` bernilai 160.244.
+3. Kejadian 2139 memiliki `n` 7.439, `span_days` 38, dan `km2` 198,5.
+4. Virtual layer memberi `n`, `days`, dan `km2` yang sama untuk setiap kejadian.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Aggregate memberi satu baris | **Group by expression** dibiarkan `NULL` | `"CLUSTER_ID"` |
+| Aggregate memberi satu baris lebih banyak daripada jumlah kejadian | noise ikut masuk, sebagai kejadian dengan `CLUSTER_ID` NULL | ekstrak `"CLUSTER_ID" IS NOT NULL` dulu |
+| `area` sangat kecil, seperti 0,0002 | layer dalam derajat | EPSG:9489 |
+| `span_days` bernilai NULL | `first_day` atau `last_day` dibuat sebagai teks | tipe **Date** di Aggregate |
+| `t_start` di virtual layer tidak dapat dibandingkan dengan tanggal | nilainya berupa teks | `to_datetime("t_start")` |
+
+## Selanjutnya
+
+Kejadian kebakaran kini memiliki tempat, waktu, dan ukuran. Bab 7 menanyakan di lahan apa kejadian-kejadian itu
+terbakar: berapa kejadian dan deteksi yang jatuh di gambut, per kabupaten, dengan peta gambut yang disiapkan untuk
+overlay pada skala ini.

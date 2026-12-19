@@ -1,0 +1,264 @@
+---
+title: "Chapter 10: Wind and rain as meshes"
+glance:
+  build: "the ERA5 wind and rain of the season as two mesh layers, a wind map you can step through 6 hours at a time, the rain of one dasarian from the Mesh Calculator, and the start of the rainy season at each kabupaten by the BMKG rule"
+  needs: "the project of Chapter 9 (only the kabupaten are used)"
+  time: "about 75 minutes"
+  level: "advanced"
+---
+
+# Chapter 10: Wind and rain as meshes
+
+Fire is only half of a haze season. The other half is weather: wind carries the smoke, and rain ends the season.
+Part III looked at the ground. This chapter adds the air, with the ERA5 wind and rain of July to November 2019 for
+the box around the province (ledger L12).
+
+Both files are netCDF: a grid of values, one grid per time. QGIS can open such a file as a raster, one band per
+time, and Chapter 11 does. Here it is opened as a **mesh layer**, which is what QGIS has for data that change in
+time and can be vectors. A mesh knows its times, draws wind as arrows without any extra work, and has its own
+calculator that sums over time.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- open a netCDF file as a mesh layer and read its dataset groups, vector and scalar;
+- draw a vector group as arrows or streamlines over a scalar colour, and step through time;
+- read a mesh value at a point, and say how it is interpolated between nodes;
+- sum a dataset group over a period with the Mesh Calculator;
+- export a time series at points and apply a rule to it: here the BMKG rule for the start of the rainy season.
+
+## 1. A grid as a mesh
+
+ERA5 is a reanalysis: a weather model run over the past and steered by observations (ledger L13). Its values are
+on a grid of 0.25 degrees. The cut in `data/` has 45 by 45 nodes, from 108 to 119 E and from 4 N to 7 S (ledger
+L12):
+
+- `kalteng_era5_wind_2019.nc`: the wind at 10 m, `u10` toward the east and `v10` toward the north, in m/s, every
+  6 hours from 1 July 00:00 to 30 November 18:00 UTC: 612 times;
+- `kalteng_era5_rain_2019.nc`: total precipitation `tp` in mm per UTC day, 153 days.
+
+A mesh is a set of nodes (vertices) joined into faces, with values on the nodes or on the faces. A regular grid is
+the simplest mesh: QGIS reads these files as 2,025 vertices and 1,936 faces, with the values on the vertices
+(ledger L38). Keep that in mind for section 4: a value on a node is a value of the file, and anything between nodes
+is interpolated.
+
+## 2. Open the wind and the rain
+
+**Layer > Data Source Manager**, page **Mesh**. In **Mesh dataset** choose
+`data/kalteng_era5_wind_2019.nc`, then **Add**. Do the same for `kalteng_era5_rain_2019.nc`.
+
+![The Mesh page of the Data Source Manager.](images/10-add-mesh.png){fig-alt="The Data Source Manager with the Mesh page chosen in the list on the left, under Browser, Vector and Raster. Under Source, the box Mesh dataset holds the path of kalteng_era5_wind_2019.nc in sample-data, with a button to browse. At the bottom the buttons Close, Add and Help."}
+
+Each layer has one **dataset group** per variable, listed under the layer in the Layers panel (ledger L38):
+
+| Layer | Group | Kind | Datasets | Range |
+|---|---|---|---|---|
+| `kalteng_era5_wind_2019` | 10 metre wind | vector | 612 | 0.0026 to 12.93 m/s |
+| `kalteng_era5_rain_2019` | Total precipitation of the UTC day | scalar | 153 | 0 to 231.6 mm |
+
+The two wind variables have become one group: a vector whose x is `u10` and whose y is `v10` (ledger L38). The
+range it gives is that of the vector's length, the wind speed.
+
+Both layers are temporal as soon as they are added. Their reference time is 1900-01-01 00:00 UTC, the start of the
+file's time axis ("hours since 1900-01-01"), and the wind runs from 2019-07-01 00:00 to 2019-11-30 18:00 UTC
+(ledger L38). The times are UTC: 00:00 UTC is 07:00 WIB.
+
+## 3. Draw the wind
+
+**Layer Properties > Symbology** of the wind layer. The page has five tabs, shown as icons only; hold the mouse
+over each to read its name: **Datasets**, **Contours**, **Vectors**, **Rendering** and **Stacked mesh averaging
+method** (ledger L38).
+
+On **Datasets**, the row `10 metre wind` has two small icons at the right: the colour ramp draws the group as a
+scalar (here its magnitude, the speed) and the arrow draws it as vectors. Click both.
+
+![The Datasets tab of the wind layer's Symbology.](images/10-symbology-datasets.png){fig-alt="The Symbology page of the layer properties of kalteng_era5_wind_2019, on the first of five tabs shown as icons. The list Groups has one row, 10 metre wind, with a colour ramp icon and an arrow icon at its right, both active. Under it, Selected Dataset Group(s) Metadata: Mesh type faces, Data type vertices, Is vector Yes, name 10 metre wind. At the bottom, Layer Rendering with Opacity 100.0 % and Blending mode Normal."}
+
+On **Contours** set the colour ramp from 0 to 6 m/s; most of the province's wind is below that (section 5). On
+**Vectors**:
+
+- **Symbology** `Arrows` (the list also has `Streamlines`), because an arrow shows which way the wind blows;
+- **Display on User Grid**, **X Spacing** and **Y Spacing** 28 px, so that there is one arrow every 28 pixels and not
+  one per node;
+- **Arrow Length** `Defined by Min and Max`, 0.80 to 10.00: the arrow's length grows with the speed.
+
+![The Vectors tab.](images/10-symbology-vectors.png){fig-alt="The Vectors tab of the Symbology page. Show Vectors is ticked. Symbology Arrows, Line width 0.50, Coloring Method Single Color with a near-black colour. Filter by magnitude Minimum and Maximum are empty. Display on User Grid is ticked with X Spacing 28 px and Y Spacing 28 px. Head Options: Width 15.00 and Length 40.00 % of shaft length. Arrow Length: Defined by Min and Max, Minimum 0.80, Maximum 10.00."}
+
+Open the **Temporal Controller** panel (Chapter 4), choose **Animated temporal navigation**, and set the range
+`2019-07-01 00:00:00` to `2019-12-01 00:00:00` with a **Step** of 6 **hours**: 612 frames, one per time of the file.
+Go to the frame `2019-09-14 06:00:00 ≤ t < 2019-09-14 12:00:00`, which is 13:00 to 19:00 WIB.
+
+![The wind at 06:00 UTC on 14 September 2019.](images/10-wind-map.png){fig-alt="QGIS with the Temporal Controller panel above the map. Animated navigation, current frame 2019-09-14 06:00:00 ≤ t < 2019-09-14 12:00:00, animation range 2019-07-01 00:00:00 to 2019-12-01 00:00:00, step 6.000 hours. The map shows the kabupaten outlines over the wind speed in shades from dark blue (calm, over the sea to the south and east) to pale green (stronger, over most of the land). Black arrows on a regular grid point north over the west of the province and north-north-east to north-east over the east. In the Layers panel, kabupaten, kalteng_era5_rain_2019 (switched off) and kalteng_era5_wind_2019, both with a clock icon."}
+
+Step through a few frames. The arrows over the province mostly point north, and the smoke of a fire goes where the
+arrow points. A wind "from the south-east" in a weather report is one whose arrows point north-west: weather
+reports name where the wind comes from, the arrows show where it goes. This tutorial gives every direction as the
+direction the wind blows **toward**, clockwise from north, because that is where the smoke goes.
+
+## 4. Check: a mesh value against the file
+
+The **Identify Features** tool works on a mesh. Click a node of the grid, for example 114.00 E, 2.25 S, and trust
+what it reports only for the speed: on the frame of 14 September 06:00 UTC it gives **Vector Magnitude**
+2.13104, **Vector x-component** 1.86815 and **Vector y-component** 1.02536 (ledger L38). The file itself, read with
+GDAL, has `u10` 1.0254 and `v10` 1.8681 at that node and time (ledger L38). The speed is right; the two components
+are swapped. The same happened at the first time step: x-component 1.80363 and y-component -0.891291, where the
+file has `u10` -0.8913 and `v10` 1.8036 (ledger L38).
+
+The layer itself is not wrong. Read through the API, the mesh gives the file's `u10` and `v10` at that node at all
+612 times, to the last digit (ledger L38), and the arrows agree: at that time the file's wind at the nodes from
+113.5 to 115 E and 1 to 2.25 S blows toward 22° to 44°, north-north-east to north-east (ledger L38), and that is
+how the arrows there lean. What swaps x and y is the
+report of the Identify Features tool, in QGIS 4.4 (ledger L38). A tool that reports a value is not the
+value. When a number matters, check it against the source by a second route.
+
+Between nodes, a mesh value is interpolated. In the middle of the face from 114.00 to 114.25 E and 2.00 to 2.25 S,
+at 2019-09-14 00:00 UTC, six hours earlier, the mesh gives `u` -0.6397; the mean of the four corner nodes is -0.6289 (ledger L38). QGIS splits
+each square face into two triangles and interpolates linearly in the triangle, so the middle of a face takes the
+mean of two corners, not four. At four other points inside the face it differs from bilinear interpolation by
+0.003 to 0.008 m/s (ledger L38). For wind that is far below what the data can tell, but it explains why a value read at a
+point between nodes never matches a number computed another way exactly.
+
+## 5. What the wind did in 2019
+
+The script of the ledger reads all 612 times at the 195 nodes inside the province (ledger L38). Speeds are low: the
+mean is 1.55 m/s and 95% of values are below 3.51 m/s. Month by month, the mean wind vector and how steady it was:
+
+| Month | Mean speed, m/s | Mean vector blows toward | Steadiness | Most common directions toward |
+|---|---|---|---|---|
+| July | 1.70 | 323° (north-west) | 0.73 | NW 42%, N 22% |
+| August | 1.80 | 332° | 0.74 | NW 39%, N 27% |
+| September | 1.87 | 331° | 0.74 | NW 38%, N 27% |
+| October | 1.27 | 321° | 0.37 | NW 23%, N 16% |
+| November | 1.13 | 40° | 0.17 | SE 17%, N 16% |
+
+Steadiness is the length of the mean vector divided by the mean speed: 1 when the wind always blows the same way,
+near 0 when it blows every way in turn. From July to September the wind blew from the south-east toward the
+north-west and north, steadily. In October and November it weakened and lost its steady direction.
+
+The hour matters too. From August to October, the mean speed at 00 UTC (07 WIB) was 1.42 m/s and at 06 UTC (13 WIB)
+1.77 m/s (ledger L38). The afternoon wind carries smoke further than the morning wind.
+
+## 6. Rain by dasarian: the Mesh Calculator
+
+BMKG counts rain by **dasarian**, ten-day periods: days 1 to 10, 11 to 20, and 21 to the end of the month, so the
+third dasarian has 8 to 11 days (ledger L39). Its rule for the start of the rainy season: the first of three
+dasarian in a row each with at least 50 mm of rain (ledger L39). The start of the dry season is the reverse.
+
+To sum the rain of one dasarian, select the rain layer and choose **Mesh > Mesh Calculator…**:
+
+- **Mesh Calculator Expression**: `sum_aggr("Total precipitation of the UTC day")` (double-click the group in
+  **Datasets**, then the operator **sum (aggr)**);
+- **Output file** `rain_oct3.dat`, **Output format** `DAT`, **Group name** `rain_oct3`;
+- **Temporal Extent**: **Start time** `2019-10-21 00:00:00`, **End time** `2019-10-31 00:00:00`.
+
+![The Mesh Calculator, summing the third dasarian of October.](images/10-mesh-calc.png){fig-alt="The Mesh Calculator dialog. Datasets lists Total precipitation of the UTC day. Result Layer: Group name rain_oct3; Spatial Extent Custom extent, North 4.000000000, West 108.000000000, East 119.000000000, South -7.000000000, with buttons to calculate it from a layer, a layout map, a bookmark or the map canvas; Temporal Extent with a button Use all Selected Dataset Times, Start time 2019-10-21 00:00:00 and End time 2019-10-31 00:00:00; Add result to project is ticked. The Operators include +, -, *, /, comparisons, min, max, abs, IF, AND, OR, NOT, NODATA, and sum (aggr), max (aggr), min (aggr) and average (aggr). The expression reads sum_aggr(\"Total precipitation of the UTC day\"). Below it: Expression valid."}
+
+Both the start and the end day are included: the result at each node is the sum of the 11 days from 21 to 31
+October, the same to two decimals as a sum of the file's values over those days at each of 144 nodes tested
+(ledger L38). The `_aggr`
+functions work along time; without them, an expression works time step by time step. The **Output format** list
+also offers `Stanford PLY Ascii Mesh File`, `Binary DAT`, `UGRID`, `Selafin File` and `Flo2D` (ledger L38). The
+tick box **Create on-the-fly dataset group instead of writing layer to disk** at the top of **Result Layer** does
+what it says.
+
+The new group `rain_oct3` appears under the rain layer. Choose it on the **Datasets** tab, with a colour ramp from
+0 to 200 mm on **Contours**:
+
+![The rain of 21 to 31 October 2019.](images/10-rain-map.png){fig-alt="QGIS with the Temporal Controller on the frame 2019-10-25 12:00:00 ≤ t < 2019-10-25 18:00:00. The map shows the sum of rain from 21 to 31 October in shades of blue from white (little) to dark blue (200 mm or more), with the kabupaten outlines. The north of the province and the hills beyond it are dark blue; the coast in the south is pale. In the Layers panel the rain layer is on, with its group rain_oct3, and the wind layer is off."}
+
+Averaged over the province's nodes, that dasarian had 93.1 mm. All fifteen dasarian of the season, as province
+means (ledger L38):
+
+| | I | II | III |
+|---|---|---|---|
+| July | 19.4 | 12.7 | 20.6 |
+| August | 9.2 | 30.6 | 46.9 |
+| September | 6.3 | **1.6** | 62.2 |
+| October | 93.5 | 94.3 | 93.1 |
+| November | 53.8 | 59.6 | 87.1 |
+
+The driest ten days of the season were 11 to 20 September, with 1.6 mm. The BMKG rule on these means puts the start
+of the rainy season at the third dasarian of September: 62.2, 93.5 and 94.3 mm, three in a row at 50 mm or more. The
+start of the dry season is not in the data. July's first dasarian is already below 50 mm, so the dry season began
+before 1 July.
+
+## 7. The season's end at each kabupaten
+
+A province mean hides the differences. **Processing Toolbox > Vector geometry > Point on surface** on `kabupaten` gives one point inside
+each kabupaten. Then **Processing Toolbox > Mesh > Export time series values from points of a mesh dataset**:
+
+- **Input mesh layer** the rain layer, **Dataset groups** `Total precipitation of the UTC day`;
+- **Starting time** and **Finishing time**: the option **Dataset group time step**, then `2019-07-01 00:00:00` and
+  `2019-11-30 00:00:00`; **Time step (hours)** 24;
+- **Points for data export** the points, **Exported data CSV file** `rain_points.csv`.
+
+![Export time series values from points of a mesh dataset.](images/10-export-dialog.png){fig-alt="The dialog of Export time series values from points of a mesh dataset. Input mesh layer kalteng_era5_rain_2019 [EPSG:4326]; Dataset groups 1 option selected; Starting time and Finishing time each offer Current canvas time, Defined date/time and Dataset group time step, the last chosen, with 2019-07-01 00:00:00 and 2019-11-30 00:00:00; Time step (hours) [optional] 24.000000; Points for data export kabupaten_points [EPSG:9489]; Digits count for coordinates 3; Digits count for dataset value 2; Exported data CSV file [Save to temporary file]. On the right, the algorithm's help says that with the time step at its default of 0 hours, the step between the first two datasets of the first group is used."}
+
+The CSV has 2,142 rows, 14 points times 153 days, with the columns `fid`, `x`, `y`, `time` and the group's name
+(ledger L38). Add it with **Layer > Add Layer > Add Delimited Text Layer…**, **Geometry Definition** **No geometry (attribute
+only table)**. A **Field Calculator** text field
+`dasarian`:
+
+```
+format_date(to_datetime("time"), 'MM') || ' ' ||
+CASE WHEN day(to_datetime("time")) <= 10 THEN 'I'
+     WHEN day(to_datetime("time")) <= 20 THEN 'II' ELSE 'III' END
+```
+
+Then **Processing Toolbox > Vector analysis > Statistics by categories** with the rain as the field to calculate statistics on and `fid` and `dasarian` as
+the categories: 210 rows, one per point and dasarian, with the column `sum` (ledger L38). `fid` is the point's
+feature ID; join the table to the points on it to bring back the names. Applying the BMKG rule by eye to each
+point's fifteen sums (ledger L38):
+
+| Kabupaten | July to November, mm | Dasarian below 50 mm | Rainy season starts |
+|---|---|---|---|
+| Gunung Mas | 1,002 | 7 | September III |
+| Murung Raya | 900 | 5 | September III |
+| Barito Utara | 834 | 6 | September III |
+| Kota Palangkaraya | 733 | 8 | September III |
+| Katingan | 697 | 9 | September III |
+| Kapuas | 629 | 10 | October I |
+| Lamandau | 567 | 10 | September III |
+| Seruyan | 535 | 9 | September III |
+| Kotawaringin Timur | 532 | 10 | September III |
+| Pulang Pisau | 530 | 10 | October I |
+| Sukamara | 482 | 11 | not by 30 November |
+| Kotawaringin Barat | 468 | 10 | September III |
+| Barito Selatan | 458 | 11 | October II |
+| Barito Timur | 393 | 13 | not by 30 November |
+
+Everywhere, the driest dasarian was the second of September, between 0.2 and 3.1 mm (ledger L38). The north had
+the most rain, and its rainy season started first. Pulang Pisau, the kabupaten with the most
+peat (Chapter 7), and Kapuas, third, waited until October, Barito Selatan until mid-October, and at Sukamara and Barito Timur the rule was
+not met by the end of November. These totals are from the CSV, rounded to two decimals per day, and match a sum of the unrounded values to
+1 mm (ledger L38).
+
+Two cautions. A point is one place in a kabupaten, and ERA5 rain is a model's rain on a 25 km grid, not a rain
+gauge's: it is smooth where real rain is patchy. And the days are UTC days, from 07:00 WIB to 07:00 WIB the next
+day. The rule and the numbers are good for comparing places and periods in the same data, not for replacing BMKG's
+own announcements.
+
+## Checkpoint
+
+You are ready for Chapter 11 when all of these are true:
+
+1. The wind layer has one vector group, `10 metre wind`, with 612 datasets; the rain layer one scalar group with 153.
+2. The map steps through the season 6 hours at a time, and on 14 September 06:00 UTC the arrows over the east of
+   the province lean north-east.
+3. The group `rain_oct3` exists and its province mean is about 93 mm.
+4. The table from the CSV gives the third dasarian of September as the start of the rainy season at Kota
+   Palangkaraya, and the first of October at Pulang Pisau.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The wind layer draws nothing | the temporal controller is on a time outside July to November 2019 | set the range of section 3, or switch the controller off |
+| Identify shows the x-component and y-component swapped | the report of Identify Features in QGIS 4.4 | read the speed there; read the components from the file or the arrows |
+| The Mesh Calculator's OK button stays grey with "Invalid group name" | no group name, or no output file | fill both, or tick Create on-the-fly dataset group |
+| A dasarian sum is one day short | the End time was set one day early, as if the end were not included | both ends are included: 21 to 31 October is Start 21, End 31 |
+| The CSV has no kabupaten names | the export keeps no attributes of the points | join back on `fid` |
+
+## What comes next
+
+The wind says where the smoke of each fire went. Chapter 11 reads the wind of each fire event over its own days,
+draws a wedge downwind of it, and counts the people inside.

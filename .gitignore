@@ -43,7 +43,23 @@ temp/
 data/
 *.nc
 *.tif
+!sample-data/*.tif
+!sample-data/*.nc
+# statistics QGIS and GDAL write next to a raster when it is opened
+*.aux.xml
 *.zip
+
+# --- Authoring files that stay in the working repository -------------------------------------------
+# the translation sources the Indonesian chapters are built from, and the tools that build them
+i18n/
+tools/i18n.py
+tools/new_chapter.py
+tools/init_tutorial.py
+# the screenshots before annotate.py, where their parts are, and the logs of each run (the notes are kept)
+figures/raw/*.png
+figures/raw/*.json
+figures/raw/*.log
+figures/raw/*-hang.txt
 
 # --- Python and Jupyter ------------------------------------------------------------------------------
 __pycache__/

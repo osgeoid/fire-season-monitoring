@@ -1,0 +1,274 @@
+---
+title: "Bab 10: Angin dan hujan sebagai mesh"
+glance:
+  build: "angin dan hujan ERA5 sepanjang musim sebagai dua mesh layer, peta angin yang dapat ditelusuri 6 jam demi 6 jam, hujan satu dasarian dari Mesh Calculator, dan awal musim hujan di setiap kabupaten menurut aturan BMKG"
+  needs: "proyek dari Bab 9 (hanya kabupaten yang dipakai)"
+  time: "sekitar 75 menit"
+  level: "lanjut"
+translated-from: ebd13d28f189
+---
+
+# Bab 10: Angin dan hujan sebagai mesh
+
+Api hanyalah separuh dari musim kabut asap. Separuh lainnya adalah cuaca: angin membawa asap, dan hujan mengakhiri
+musim. Bagian III melihat permukaan lahan. Bab ini menambahkan udara, dengan angin dan hujan ERA5 bulan Juli sampai
+November 2019 untuk kotak di sekitar provinsi (ledger L12).
+
+Kedua file berformat netCDF: sebuah grid nilai, satu grid per waktu. QGIS dapat membuka file seperti itu sebagai
+raster, satu band per waktu, dan Bab 11 melakukannya. Di sini file itu dibuka sebagai **mesh layer**, jenis layer yang
+disediakan QGIS untuk data yang berubah menurut waktu dan dapat berupa vektor. Sebuah mesh mengenali waktu-waktunya,
+menggambar angin sebagai panah tanpa kerja tambahan, dan memiliki kalkulatornya sendiri yang dapat menjumlahkan
+sepanjang waktu.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- membuka file netCDF sebagai mesh layer dan membaca dataset group-nya, vektor dan skalar;
+- menggambar group vektor sebagai panah atau streamline di atas warna skalar, dan menelusuri waktu langkah demi langkah;
+- membaca nilai mesh di sebuah titik, dan menjelaskan cara nilai itu diinterpolasi di antara node;
+- menjumlahkan sebuah dataset group selama suatu periode dengan Mesh Calculator;
+- mengekspor deret waktu di titik-titik dan menerapkan sebuah aturan padanya: di sini aturan BMKG untuk awal musim hujan.
+
+## 1. Grid sebagai mesh
+
+ERA5 adalah reanalisis: model cuaca yang dijalankan untuk masa lalu dan diarahkan oleh pengamatan (ledger L13).
+Nilainya berada pada grid 0,25 derajat. Potongan di `data/` memiliki 45 kali 45 node, dari 108 sampai 119 BT dan dari
+4 LU sampai 7 LS (ledger L12):
+
+- `kalteng_era5_wind_2019.nc`: angin pada ketinggian 10 m, `u10` ke arah timur dan `v10` ke arah utara, dalam m/s,
+  setiap 6 jam dari 1 Juli 00.00 sampai 30 November 18.00 UTC: 612 waktu;
+- `kalteng_era5_rain_2019.nc`: presipitasi total `tp` dalam mm per hari UTC, 153 hari.
+
+Mesh adalah sekumpulan node (vertex) yang dihubungkan menjadi face, dengan nilai pada node atau pada face. Grid
+beraturan adalah mesh yang paling sederhana: QGIS membaca file-file ini sebagai 2.025 vertex dan 1.936 face, dengan
+nilai pada vertex (ledger L38). Ingat hal ini untuk bagian 4: nilai pada sebuah node adalah nilai dari file, dan apa
+pun di antara node merupakan hasil interpolasi.
+
+## 2. Buka angin dan hujan
+
+**Layer > Data Source Manager**, halaman **Mesh**. Di **Mesh dataset** pilih
+`data/kalteng_era5_wind_2019.nc`, lalu **Add**. Lakukan hal yang sama untuk `kalteng_era5_rain_2019.nc`.
+
+![Halaman Mesh pada Data Source Manager.](images/10-add-mesh.png){fig-alt="Data Source Manager dengan halaman Mesh terpilih di daftar sebelah kiri, di bawah Browser, Vector, dan Raster. Di bawah Source, kotak Mesh dataset memuat path kalteng_era5_wind_2019.nc di sample-data, dengan tombol untuk menelusuri file. Di bagian bawah ada tombol Close, Add, dan Help."}
+
+Setiap layer memiliki satu **dataset group** per variabel, yang terdaftar di bawah layer itu di panel Layers (ledger
+L38):
+
+| Layer | Group | Jenis | Dataset | Rentang |
+|---|---|---|---|---|
+| `kalteng_era5_wind_2019` | 10 metre wind | vektor | 612 | 0,0026 sampai 12,93 m/s |
+| `kalteng_era5_rain_2019` | Total precipitation of the UTC day | skalar | 153 | 0 sampai 231,6 mm |
+
+Kedua variabel angin telah menjadi satu group: sebuah vektor dengan x berupa `u10` dan y berupa `v10` (ledger L38).
+Rentang yang diberikannya adalah rentang panjang vektor, yaitu kecepatan angin.
+
+Kedua layer langsung bersifat temporal begitu ditambahkan. Waktu acuannya adalah 1900-01-01 00:00 UTC, awal sumbu waktu
+file ("hours since 1900-01-01"), dan data angin mencakup rentang dari 2019-07-01 00:00 sampai 2019-11-30 18:00 UTC (ledger L38).
+Waktunya dalam UTC: 00.00 UTC adalah 07.00 WIB.
+
+## 3. Gambar angin
+
+**Layer Properties > Symbology** pada layer angin. Halaman ini memiliki lima tab yang hanya ditampilkan sebagai ikon;
+arahkan mouse ke setiap ikon untuk membaca namanya: **Datasets**, **Contours**, **Vectors**, **Rendering**, dan
+**Stacked mesh averaging method** (ledger L38).
+
+Di **Datasets**, baris `10 metre wind` memiliki dua ikon kecil di kanan: ramp warna menggambar group itu sebagai skalar
+(di sini besarannya, yaitu kecepatan) dan panah menggambarnya sebagai vektor. Klik keduanya.
+
+![Tab Datasets pada Symbology layer angin.](images/10-symbology-datasets.png){fig-alt="Halaman Symbology pada properti layer kalteng_era5_wind_2019, di tab pertama dari lima tab yang ditampilkan sebagai ikon. Daftar Groups memiliki satu baris, 10 metre wind, dengan ikon ramp warna dan ikon panah di kanannya, keduanya aktif. Di bawahnya, Selected Dataset Group(s) Metadata: Mesh type faces, Data type vertices, Is vector Yes, name 10 metre wind. Di bagian bawah, Layer Rendering dengan Opacity 100.0 % dan Blending mode Normal."}
+
+Di **Contours** atur ramp warna dari 0 sampai 6 m/s; sebagian besar angin di provinsi ini berada di bawah nilai itu
+(bagian 5). Di **Vectors**:
+
+- **Symbology** `Arrows` (daftarnya juga memuat `Streamlines`), karena panah memperlihatkan ke mana angin
+  bertiup;
+- **Display on User Grid**, **X Spacing** dan **Y Spacing** 28 px, sehingga ada satu panah setiap 28 piksel, bukan
+  satu per node;
+- **Arrow Length** `Defined by Min and Max`, 0,80 sampai 10,00: panjang panah bertambah seiring kecepatan.
+
+![Tab Vectors.](images/10-symbology-vectors.png){fig-alt="Tab Vectors pada halaman Symbology. Show Vectors dicentang. Symbology Arrows, Line width 0.50, Coloring Method Single Color dengan warna yang hampir hitam. Minimum dan Maximum pada Filter by magnitude kosong. Display on User Grid dicentang dengan X Spacing 28 px dan Y Spacing 28 px. Head Options: Width 15.00 dan Length 40.00 % of shaft length. Arrow Length: Defined by Min and Max, Minimum 0.80, Maximum 10.00."}
+
+Buka panel **Temporal Controller** (Bab 4), pilih **Animated temporal navigation**, dan atur rentang
+`2019-07-01 00:00:00` sampai `2019-12-01 00:00:00` dengan **Step** 6 **hours**: 612 frame, satu per waktu dalam file.
+Pindah ke frame `2019-09-14 06:00:00 ≤ t < 2019-09-14 12:00:00`, yaitu pukul 13.00 sampai 19.00 WIB.
+
+![Angin pada pukul 06.00 UTC tanggal 14 September 2019.](images/10-wind-map.png){fig-alt="QGIS dengan panel Temporal Controller di atas peta. Navigasi animasi, frame saat ini 2019-09-14 06:00:00 ≤ t < 2019-09-14 12:00:00, rentang animasi 2019-07-01 00:00:00 sampai 2019-12-01 00:00:00, step 6.000 hours. Peta menampilkan garis batas kabupaten di atas kecepatan angin dalam gradasi dari biru tua (tenang, di atas laut di selatan dan timur) sampai hijau pucat (lebih kencang, di atas sebagian besar daratan). Panah hitam pada grid beraturan mengarah ke utara di atas bagian barat provinsi dan ke utara-timur laut sampai timur laut di atas bagian timur. Di panel Layers ada kabupaten, kalteng_era5_rain_2019 (dimatikan), dan kalteng_era5_wind_2019, keduanya dengan ikon jam."}
+
+Telusuri beberapa frame. Panah di atas provinsi sebagian besar mengarah ke utara, dan asap dari suatu kebakaran pergi
+ke arah yang ditunjuk panah. Angin "dari tenggara" dalam laporan cuaca adalah angin yang panahnya mengarah ke barat
+laut: laporan cuaca menyebut dari mana angin datang, sedangkan panah menunjukkan ke mana angin pergi. Tutorial ini
+menyatakan setiap arah sebagai arah **ke mana** angin bertiup, diukur searah jarum jam dari utara, karena ke sanalah
+asap pergi.
+
+## 4. Pemeriksaan: nilai mesh dibandingkan dengan file
+
+Alat **Identify Features** bekerja pada mesh. Klik sebuah node grid, misalnya 114,00 BT, 2,25 LS, dan percayai
+laporannya hanya untuk kecepatan: pada frame 14 September 06.00 UTC alat itu memberi **Vector Magnitude** 2,13104,
+**Vector x-component** 1,86815, dan **Vector y-component** 1,02536 (ledger L38). File itu sendiri, yang dibaca dengan
+GDAL, memiliki `u10` 1,0254 dan `v10` 1,8681 pada node dan waktu tersebut (ledger L38). Kecepatannya benar; kedua
+komponennya tertukar. Hal yang sama terjadi pada langkah waktu pertama: x-component 1,80363 dan y-component -0,891291,
+padahal file memiliki `u10` -0,8913 dan `v10` 1,8036 (ledger L38).
+
+Layer-nya sendiri tidak salah. Jika dibaca melalui API, mesh memberikan `u10` dan `v10` dari file pada node itu di
+semua 612 waktu, sampai digit terakhir (ledger L38), dan panahnya sesuai: pada waktu itu angin dari file di node-node
+dari 113,5 sampai 115 BT dan 1 sampai 2,25 LS bertiup ke arah 22° sampai 44°, utara-timur laut sampai timur laut
+(ledger L38), dan ke arah itulah panah di sana condong. Yang menukar x dan y adalah
+laporan alat Identify Features, di QGIS 4.4 (ledger L38). Alat yang melaporkan sebuah nilai bukanlah nilai itu
+sendiri. Bila sebuah angka penting, periksa angka itu terhadap sumbernya melalui jalur kedua.
+
+Di antara node, nilai mesh merupakan hasil interpolasi. Di tengah face dari 114,00 sampai 114,25 BT dan 2,00 sampai
+2,25 LS, pada 2019-09-14 pukul 00.00 UTC, enam jam sebelumnya, mesh memberi `u` -0,6397; rata-rata keempat node sudutnya -0,6289 (ledger L38). QGIS
+membagi setiap face persegi menjadi dua segitiga dan menginterpolasi secara linear di dalam segitiga, sehingga titik
+tengah face mendapat rata-rata dua sudut, bukan empat. Di empat titik lain di dalam face, nilainya berbeda dari
+interpolasi bilinear sebesar 0,003 sampai 0,008 m/s (ledger L38). Untuk angin, selisih itu jauh di bawah apa yang dapat
+dibedakan oleh data, tetapi itu menjelaskan mengapa nilai yang dibaca di sebuah titik di antara node tidak pernah persis
+sama dengan angka yang dihitung dengan cara lain.
+
+## 5. Pola angin pada 2019
+
+Skrip ledger membaca semua 612 waktu di 195 node di dalam provinsi (ledger L38). Kecepatannya rendah: rata-ratanya
+1,55 m/s dan 95% nilai berada di bawah 3,51 m/s. Bulan demi bulan, vektor angin rata-rata dan seberapa stabil angin
+itu:
+
+| Bulan | Kecepatan rata-rata, m/s | Vektor rata-rata bertiup ke arah | Kestabilan | Arah tujuan yang paling sering |
+|---|---|---|---|---|
+| Juli | 1,70 | 323° (barat laut) | 0,73 | BL 42%, U 22% |
+| Agustus | 1,80 | 332° | 0,74 | BL 39%, U 27% |
+| September | 1,87 | 331° | 0,74 | BL 38%, U 27% |
+| Oktober | 1,27 | 321° | 0,37 | BL 23%, U 16% |
+| November | 1,13 | 40° | 0,17 | TG 17%, U 16% |
+
+Kestabilan adalah panjang vektor rata-rata dibagi kecepatan rata-rata: 1 bila angin selalu bertiup ke arah yang sama,
+mendekati 0 bila angin bertiup ke segala arah secara bergantian. Dari Juli sampai September angin bertiup dari
+tenggara ke arah barat laut dan utara, dengan stabil. Pada Oktober dan November angin melemah dan arahnya tidak lagi mantap.
+
+Jam juga berpengaruh. Dari Agustus sampai Oktober, kecepatan rata-rata pada 00 UTC (07 WIB) adalah 1,42 m/s dan pada
+06 UTC (13 WIB) 1,77 m/s (ledger L38). Angin siang hari membawa asap lebih jauh daripada angin pagi.
+
+## 6. Hujan per dasarian: Mesh Calculator
+
+BMKG menghitung hujan per **dasarian**, periode sepuluh harian: hari ke-1 sampai 10, 11 sampai 20, dan 21 sampai akhir
+bulan, sehingga dasarian ketiga memiliki 8 sampai 11 hari (ledger L39). Aturannya untuk awal musim hujan: dasarian
+pertama dari tiga dasarian berturut-turut yang masing-masing memiliki curah hujan setidaknya 50 mm (ledger L39). Awal
+musim kemarau adalah kebalikannya.
+
+Untuk menjumlahkan hujan satu dasarian, pilih layer hujan lalu pilih **Mesh > Mesh Calculator…**:
+
+- **Mesh Calculator Expression**: `sum_aggr("Total precipitation of the UTC day")` (klik dua kali group itu di
+  **Datasets**, lalu operator **sum (aggr)**);
+- **Output file** `rain_oct3.dat`, **Output format** `DAT`, **Group name** `rain_oct3`;
+- **Temporal Extent**: **Start time** `2019-10-21 00:00:00`, **End time** `2019-10-31 00:00:00`.
+
+![Mesh Calculator, menjumlahkan dasarian ketiga Oktober.](images/10-mesh-calc.png){fig-alt="Dialog Mesh Calculator. Datasets mendaftar Total precipitation of the UTC day. Result Layer: Group name rain_oct3; Spatial Extent Custom extent, North 4.000000000, West 108.000000000, East 119.000000000, South -7.000000000, dengan tombol untuk menghitungnya dari sebuah layer, peta layout, bookmark, atau kanvas peta; Temporal Extent dengan tombol Use all Selected Dataset Times, Start time 2019-10-21 00:00:00 dan End time 2019-10-31 00:00:00; Add result to project dicentang. Operators mencakup +, -, *, /, perbandingan, min, max, abs, IF, AND, OR, NOT, NODATA, serta sum (aggr), max (aggr), min (aggr), dan average (aggr). Ekspresinya terbaca sum_aggr(\"Total precipitation of the UTC day\"). Di bawahnya: Expression valid."}
+
+Hari awal dan hari akhir sama-sama disertakan: hasil di setiap node adalah jumlah 11 hari dari 21 sampai 31 Oktober,
+sama sampai dua desimal dengan penjumlahan nilai-nilai file selama hari-hari itu di masing-masing dari 144 node yang
+diuji (ledger L38). Fungsi-fungsi `_aggr`
+bekerja sepanjang waktu; tanpa fungsi itu, sebuah ekspresi bekerja langkah waktu demi langkah waktu. Daftar **Output
+format** juga menawarkan `Stanford PLY Ascii Mesh File`, `Binary DAT`, `UGRID`, `Selafin File`, dan `Flo2D` (ledger
+L38). Kotak centang **Create on-the-fly dataset group instead of writing layer to disk** di bagian atas **Result
+Layer** melakukan persis seperti namanya.
+
+Group baru `rain_oct3` muncul di bawah layer hujan. Pilih group itu di tab **Datasets**, dengan ramp warna dari 0
+sampai 200 mm di **Contours**:
+
+![Hujan 21 sampai 31 Oktober 2019.](images/10-rain-map.png){fig-alt="QGIS dengan Temporal Controller pada frame 2019-10-25 12:00:00 ≤ t < 2019-10-25 18:00:00. Peta menampilkan jumlah hujan dari 21 sampai 31 Oktober dalam gradasi biru dari putih (sedikit) sampai biru tua (200 mm atau lebih), dengan garis batas kabupaten. Bagian utara provinsi dan perbukitan di luarnya berwarna biru tua; pantai di selatan berwarna pucat. Di panel Layers, layer hujan aktif, dengan group-nya rain_oct3, dan layer angin dimatikan."}
+
+Dirata-ratakan atas node-node provinsi, dasarian itu memiliki 93,1 mm. Kelima belas dasarian musim ini, sebagai
+rata-rata provinsi (ledger L38):
+
+| | I | II | III |
+|---|---|---|---|
+| Juli | 19,4 | 12,7 | 20,6 |
+| Agustus | 9,2 | 30,6 | 46,9 |
+| September | 6,3 | **1,6** | 62,2 |
+| Oktober | 93,5 | 94,3 | 93,1 |
+| November | 53,8 | 59,6 | 87,1 |
+
+Sepuluh hari terkering musim ini adalah 11 sampai 20 September, dengan 1,6 mm. Aturan BMKG yang diterapkan pada
+rata-rata ini menempatkan awal musim hujan pada dasarian ketiga September: 62,2, 93,5, dan 94,3 mm, tiga berturut-turut
+pada 50 mm atau lebih. Awal musim kemarau tidak ada dalam data. Dasarian pertama Juli sudah di bawah 50 mm, jadi musim
+kemarau dimulai sebelum 1 Juli.
+
+## 7. Akhir musim di setiap kabupaten
+
+Rata-rata provinsi menyembunyikan perbedaan. **Processing Toolbox > Vector geometry > Point on surface** pada
+`kabupaten` memberi satu titik di dalam setiap kabupaten. Lalu **Processing Toolbox > Mesh > Export time series values
+from points of a mesh dataset**:
+
+- **Input mesh layer** layer hujan, **Dataset groups** `Total precipitation of the UTC day`;
+- **Starting time** dan **Finishing time**: opsi **Dataset group time step**, lalu `2019-07-01 00:00:00` dan
+  `2019-11-30 00:00:00`; **Time step (hours)** 24;
+- **Points for data export** titik-titik tadi, **Exported data CSV file** `rain_points.csv`.
+
+![Export time series values from points of a mesh dataset.](images/10-export-dialog.png){fig-alt="Dialog Export time series values from points of a mesh dataset. Input mesh layer kalteng_era5_rain_2019 [EPSG:4326]; Dataset groups 1 option selected; Starting time dan Finishing time masing-masing menawarkan Current canvas time, Defined date/time, dan Dataset group time step, dengan yang terakhir terpilih, berisi 2019-07-01 00:00:00 dan 2019-11-30 00:00:00; Time step (hours) [optional] 24.000000; Points for data export kabupaten_points [EPSG:9489]; Digits count for coordinates 3; Digits count for dataset value 2; Exported data CSV file [Save to temporary file]. Di kanan, bantuan algoritme menyebutkan bahwa bila time step dibiarkan pada nilai bawaannya, 0 jam, langkah antara dua dataset pertama dari group pertama yang dipakai."}
+
+CSV-nya memiliki 2.142 baris, 14 titik kali 153 hari, dengan kolom `fid`, `x`, `y`, `time`, dan nama group (ledger
+L38). Tambahkan dengan **Layer > Add Layer > Add Delimited Text Layer…**, **Geometry Definition** **No geometry
+(attribute only table)**. Dengan **Field Calculator**, buat field teks
+`dasarian`:
+
+```
+format_date(to_datetime("time"), 'MM') || ' ' ||
+CASE WHEN day(to_datetime("time")) <= 10 THEN 'I'
+     WHEN day(to_datetime("time")) <= 20 THEN 'II' ELSE 'III' END
+```
+
+Lalu **Processing Toolbox > Vector analysis > Statistics by categories** dengan hujan sebagai field yang dihitung
+statistiknya dan `fid` serta `dasarian` sebagai kategori: 210 baris, satu per titik dan dasarian, dengan kolom `sum`
+(ledger L38). `fid` adalah ID fitur titik; join tabel itu ke titik-titik melalui field ini untuk mengembalikan nama
+kabupaten. Dengan menerapkan aturan BMKG secara manual pada lima belas jumlah dasarian setiap titik (ledger L38):
+
+| Kabupaten | Juli sampai November, mm | Dasarian di bawah 50 mm | Musim hujan dimulai |
+|---|---|---|---|
+| Gunung Mas | 1.002 | 7 | September III |
+| Murung Raya | 900 | 5 | September III |
+| Barito Utara | 834 | 6 | September III |
+| Kota Palangkaraya | 733 | 8 | September III |
+| Katingan | 697 | 9 | September III |
+| Kapuas | 629 | 10 | Oktober I |
+| Lamandau | 567 | 10 | September III |
+| Seruyan | 535 | 9 | September III |
+| Kotawaringin Timur | 532 | 10 | September III |
+| Pulang Pisau | 530 | 10 | Oktober I |
+| Sukamara | 482 | 11 | belum sampai 30 November |
+| Kotawaringin Barat | 468 | 10 | September III |
+| Barito Selatan | 458 | 11 | Oktober II |
+| Barito Timur | 393 | 13 | belum sampai 30 November |
+
+Di semua titik, dasarian terkering adalah dasarian kedua September, antara 0,2 dan 3,1 mm (ledger L38). Bagian utara
+mendapat hujan paling banyak, dan musim hujannya dimulai paling awal. Pulang Pisau, kabupaten dengan gambut terbanyak
+(Bab 7), dan Kapuas, yang ketiga, menunggu sampai Oktober, Barito Selatan sampai pertengahan Oktober, dan di Sukamara dan Barito Timur
+aturan itu belum terpenuhi sampai akhir November. Total ini berasal dari CSV, yang dibulatkan sampai dua desimal per
+hari, dan sesuai sampai 1 mm dengan penjumlahan nilai yang tidak dibulatkan (ledger L38).
+
+Dua catatan. Sebuah titik hanyalah satu tempat di sebuah kabupaten, dan hujan ERA5 adalah hujan sebuah model pada grid
+25 km, bukan hujan dari penakar hujan: hujan itu mulus di tempat hujan sebenarnya tidak merata. Selain itu, harinya
+adalah hari UTC, dari pukul 07.00 WIB sampai 07.00 WIB keesokan harinya. Aturan dan angka-angka ini baik untuk
+membandingkan tempat dan periode dalam data yang sama, bukan untuk menggantikan pengumuman BMKG sendiri.
+
+## Checkpoint
+
+Anda siap untuk Bab 11 bila semua hal ini benar:
+
+1. Layer angin memiliki satu group vektor, `10 metre wind`, dengan 612 dataset; layer hujan satu group skalar dengan 153.
+2. Peta dapat ditelusuri sepanjang musim 6 jam demi 6 jam, dan pada 14 September 06.00 UTC panah di atas bagian timur
+   provinsi condong ke timur laut.
+3. Group `rain_oct3` ada dan rata-rata provinsinya sekitar 93 mm.
+4. Tabel dari CSV memberi dasarian ketiga September sebagai awal musim hujan di Kota Palangkaraya, dan dasarian pertama
+   Oktober di Pulang Pisau.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Layer angin tidak menggambar apa pun | temporal controller berada pada waktu di luar Juli sampai November 2019 | atur rentang seperti di bagian 3, atau matikan controller-nya |
+| Identify menampilkan x-component dan y-component tertukar | laporan Identify Features di QGIS 4.4 | baca kecepatannya di sana; baca komponennya dari file atau dari panah |
+| Tombol OK Mesh Calculator tetap abu-abu dengan "Invalid group name" | tidak ada group name, atau tidak ada output file | isi keduanya, atau centang Create on-the-fly dataset group |
+| Jumlah satu dasarian kurang satu hari | End time diatur satu hari terlalu awal, seolah-olah hari akhir tidak disertakan | kedua ujung disertakan: 21 sampai 31 Oktober berarti Start 21, End 31 |
+| CSV tidak memuat nama kabupaten | ekspor tidak menyertakan atribut titik | join kembali melalui `fid` |
+
+## Selanjutnya
+
+Angin menunjukkan ke mana asap setiap kebakaran pergi. Bab 11 membaca angin setiap kejadian kebakaran selama
+hari-harinya sendiri, menggambar sebuah baji di sisi hilir angin dari kejadian itu, dan menghitung jumlah orang di
+dalamnya.

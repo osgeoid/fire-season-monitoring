@@ -1,0 +1,289 @@
+---
+title: "Chapter 15: The daily bulletin"
+glance:
+  build: "an A4 layout, `Daily bulletin`, that fills itself from the files of the day: the map of the day's detections and burning events, the day in numbers, a table of kabupaten, two charts and the largest events; an atlas with one page per day, exported to PDF by the chain of Chapter 14 and checked against numbers counted by hand"
+  needs: "the chain of Chapter 14, run for 14 September 2019"
+  time: "about 150 minutes"
+  level: "advanced"
+---
+
+# Chapter 15: The daily bulletin
+
+The chain of Chapter 14 leaves six files in `today/` every morning. Nobody reads a GeoPackage over breakfast. What
+a fire office passes on is a page: a map of where the fires were, a few numbers that say how bad the day was, and how
+the day compares with the days before. The idea of this chapter is a **dashboard that does not move**: the layout is
+designed once, by hand, and every box on it is filled from the day's data, so that the same layout gives a new page
+every day with no one at the keyboard.
+
+The page is A4, portrait. The map takes the top half. The bottom half holds text, two tables and two charts.
+
+![The bulletin of 14 September 2019, exported by the chain with no one at the keyboard.](images/15-bulletin.png){fig-alt="An A4 page titled Fire bulletin, Kalimantan Tengah, Saturday 14 September 2019: VIIRS detections (S-NPP and NOAA-20, 375 m) and the fire events they form since 1 July. The map of the province, with neighbouring provinces in grey and peat in beige, shows thousands of red detections on the day, densest in the south on peat in Pulang Pisau, Kapuas, Kotawaringin Timur and Katingan, with grey detections of the six days before. A legend at the top left and a scale bar of 0, 50 and 100 km. Below: The day in numbers, 11,910 detections, 6,057 of them on peat (51%), most in Pulang Pisau, 381 fire events burning on the day; since 1 July 92,235 detections in 1,415 fire events, 483 mostly on peat, busiest day 14 September. A table of the five kabupaten with the most detections: Pulang Pisau 3,187 and 64% on peat, Kapuas 2,683 and 44%, Kotawaringin Timur 1,872 and 54%, Kota Palangkaraya 1,520 and 48%, Katingan 955 and 30%. A bar chart of the last two weeks, brown bars on peat and grey off peat, rising to about 6,000 each on 14 September. A red bar chart of detections per day since 1 July, counted back from the day, low through July and August and rising steeply in September to 11,910. A table of the four largest fire events burning on the day: 1148 Pulang Pisau since 27 August, 19 days, 4,925 detections, yes; 381 Kapuas, 26 August, 19, 4,728, no; 22 Kotawaringin Barat, 27 August, 19, 3,109, yes; 154 Kotawaringin Timur, 28 August, 18, 3,009, yes. A footer names the sources and says the page was made by QGIS 4.4.0 with no one at the keyboard."}
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- summarise the day's detections into tables that a layout can read;
+- make a layout an atlas with one page per day, over a table with no geometry;
+- write text whose numbers are expressions on the atlas page and on other layers;
+- filter map layers, tables and charts to the day of the page;
+- build bar charts in a layout, and know the two limits of charts in an atlas;
+- export the page unattended with `native:atlaslayouttopdf`, and check it against numbers counted by hand.
+
+## 1. The day as a table
+
+A layout reads layers. Before the layout, the chain of Chapter 14 makes the two tables it needs from
+`today/detections.gpkg`, the detections of the season with `peat_1` (1 on peat, 0 off) from Chapter 7:
+
+- `per_day`: **Statistics by categories** of `peat_1`, by `date_wib`;
+- `per_day_kab`: the same, by `date_wib` and `kabupaten`.
+
+Statistics of a 0/1 field are worth reading twice. `count` is the number of detections, `sum` the number on peat,
+`mean` the share on peat. For 14 September `per_day` has `count` 11,910, `sum` 6,057 and `mean` 0.5086. Up to that
+day the table has 75 rows, one per day with detections (ledger L45). Neither table has a geometry: they are tables,
+and that is all an atlas needs.
+
+## 2. One page per day: the atlas
+
+**Project > New Print Layout…**, name it `Daily bulletin`. Right-click on the page, choose **Page Properties…**, and
+set the page to A4, portrait.
+
+An **atlas** makes one page per feature of a layer, the **coverage layer**. Open **Atlas > Atlas Settings**:
+
+- **Generate an atlas**: ticked;
+- **Coverage layer**: `per_day`;
+- **Page name**: `format_date("date_wib", 'yyyy-MM-dd')`;
+- **Sort by**: `date_wib`;
+- **Output filename expression**: `'bulletin_' || format_date("date_wib", 'yyyy-MM-dd')`.
+
+![The Atlas panel: one page per row of `per_day`.](images/15-atlas.png){fig-alt="The Atlas panel. Generate an atlas is ticked. Configuration: Coverage layer per_day; Only render current feature on coverage layer and Hidden coverage layer unticked; Page name format_date(\"date_wib\", 'yyyy-MM-dd'); Filter with unticked and empty; Sort by ticked, date_wib. Output: Output filename expression 'bulletin_' || format_date(\"date_wib\", 'yyyy-MM-dd'); Single file export when possible ticked; Image export format png."}
+
+**Atlas > Preview Atlas** turns the page into the page of one day, and the toolbar shows which: `75: 2019-09-14` is
+the last of 75. Everything on the page can now ask for the day it is on. `@atlas_feature` is the row of `per_day`,
+and
+
+```
+attribute(@atlas_feature, 'date_wib')
+```
+
+is its date. This one expression drives the rest of the page.
+
+## 3. The map
+
+**Add Item > Add Map** and draw it over the top half. The map does not follow the atlas: the coverage layer has no
+geometry to zoom to, and the bulletin shows the whole province every day. The layers decide what the day looks like,
+each with **Rule-based** symbology, one rule per row of this table:
+
+| Layer | Rule | Drawn as |
+|---|---|---|
+| detections | `"date_wib" = attribute(@atlas_feature, 'date_wib')` | red dots, "detections on the day" |
+| detections | `"date_wib" < attribute(@atlas_feature, 'date_wib') AND "date_wib" >= attribute(@atlas_feature, 'date_wib') - make_interval(days:=6)` | grey dots, "the 6 days before" |
+| fire events | `"last_day" = attribute(@atlas_feature, 'date_wib')` | see-through orange, "fire events burning on the day" |
+
+Below them, the kabupaten with their names, the peat map in beige, and the neighbouring provinces in grey. A rule
+can use `@atlas_feature` because the map is drawn for one atlas page at a time.
+
+**Add Item > Add Legend** and **Add Scale Bar** finish the map. In the legend's properties, stop it from updating
+with the map, and remove everything but the detections and the fire events: the peat and the boundaries are named in
+the footer instead.
+
+![The layout in the designer, in atlas preview on 14 September 2019.](images/15-designer.png){fig-alt="The Layout designer window titled Daily bulletin. The toolbar shows the atlas page 75: 2019-09-14. The A4 page in the middle is the bulletin of 14 September 2019 with its map, numbers, two tables and two charts. On the right the Items panel lists footer, events_table, table_title, kab_table, chart_days, day_title, chart_peat, peat_title, numbers, Scalebar and legend; below it the Layout panel with General Settings, Guides and Grid and Export Settings."}
+
+## 4. Text that is data
+
+**Add Item > Add Label**, tick **Render as HTML**, and write the text with expressions between `[%` and `%]`. A
+field name on its own is a field of the atlas feature, the day's row of `per_day`:
+
+```html
+<b>[% format_number("count", 0) %]</b> detections,
+<b>[% format_number("sum", 0) %]</b> of them on peat ([% round("mean" * 100) %]%).
+```
+
+Other layers are reached with `aggregate()`, filtered to the day. Inside the filter, `@parent` is the atlas feature:
+
+```
+aggregate('fire events', 'count', "event", filter:="last_day" = attribute(@parent, 'date_wib'))
+```
+
+counts the events burning on the day, and
+
+```
+array_first(aggregate('per_day_kab', 'array_agg', "kabupaten",
+            filter:="date_wib" = attribute(@parent, 'date_wib'), order_by:=-"count"))
+```
+
+is the kabupaten with the most detections: all of the day's kabupaten in a list, sorted by their count from the top,
+and the first one. The other sentences are built the same way: the season so far, with `<=` in the filter in place of
+`=`; the events, and how many of them are on peat; and the busiest day so far, as the first date of `per_day` sorted
+by count.
+
+![The HTML label of "The day in numbers".](images/15-label.png){fig-alt="The Item Properties of a Label. Main Properties holds the HTML text: a div with Arial 8.5 pt, a paragraph The day in numbers in bold, then format_number(\"count\", 0) detections, format_number(\"sum\", 0) of them on peat with round(\"mean\" * 100) percent, then Most in with array_first(aggregate('per_day_kab', 'array_agg', \"kabupaten\", filter:=\"date_wib\" = attribute(@parent, 'date_wib'), order_by:=-\"count\")) and the aggregate of fire events with last_day. Render as HTML is ticked; below are Insert/Edit Expression and Dynamic Text. The Variables section shows item_id numbers."}
+
+The subtitle reads its satellites from the data too: the distinct values of `satellite` among the day's detections,
+`N` and `N20` in 2019, turned into names with a `map()`. In 2019 it says "S-NPP and NOAA-20"; on 19 December 2026 it
+said "NOAA-21" (Chapter 14). And "since 1 July" is not typed: it is the first date in `per_day`, so a season file that
+starts on another day says so.
+
+## 5. Tables
+
+**Add Item > Add Attribute Table** shows a layer's rows. The table of the largest events burning on the day:
+
+- **Layer**: `fire events`;
+- **Feature Filtering**: **Maximum rows** 4, **Filter with** `"last_day" = attribute(@atlas_feature, 'date_wib')`;
+- **Attributes…**: the columns, each an expression with its own heading, sorted by `n` in descending order.
+
+| Heading | Expression |
+|---|---|
+| Event | `to_string("event")` |
+| Kabupaten | `"kabupaten"` |
+| Since | `format_date("first_day", 'd MMMM')` |
+| Days with detections | `"days"` |
+| Detections | `"n"` |
+| Mostly on peat | `if(aggregate('events_on_peat', 'count', "event", filter:="event" = attribute(@parent, 'event')) > 0, 'yes', 'no')` |
+
+`to_string` keeps event 1148 from being written "1,148" like a quantity. The last column looks the event up in
+`events_on_peat`, the split of Chapter 7. With **Empty tables** left at **Draw Headers Only**, a day with no events
+gives a table with only its headings, as on the page of 19 December 2026 in Chapter 14.
+
+The table of kabupaten is the same item on `per_day_kab`: filter `"date_wib" = attribute(@atlas_feature, 'date_wib')`,
+5 rows, sorted by `count`, with the share on peat as `round("mean" * 100) || '%'`.
+
+![The attribute table of the largest events: layer, filter and maximum rows.](images/15-table.png){fig-alt="The Item Properties of an Attribute table. Main Properties: Source Layer Features, Layer fire events, Refresh Table Data, Attributes. Feature Filtering: Maximum rows 4; Remove duplicate rows unticked; Show only features visible within a map unticked; Filter with ticked, \"last_day\" = attribute(@atlas_feature, 'date_wib'). Appearance: Cell margins 0.80 mm, Display header On First Frame, Empty tables Draw Headers Only, Oversized text Truncate Text. Show Grid ticked, line width 0.50 mm, black, horizontal and vertical lines."}
+
+## 6. Charts
+
+**Add Item > Add Chart** draws a chart from a layer. Its **Chart type** is **Bar chart**, **Line chart** or **Pie
+chart**. Under **Data Source** choose the **Layer** and **Sort by**, add a series with the green +, and give it its
+expressions with **Modify Series…**: **X-axis**, **Y-axis** and **Filter with**.
+
+The chart of the last two weeks has two series on `per_day`, sorted by `date_wib`:
+
+| Series | X-axis | Y-axis | Filter with |
+|---|---|---|---|
+| on peat | `format_date("date_wib", 'd/M')` | `"sum"` | `"date_wib" <= attribute(@atlas_feature, 'date_wib') AND "date_wib" > attribute(@atlas_feature, 'date_wib') - make_interval(days:=14)` |
+| off peat | the same | `"count" - "sum"` | the same |
+
+![A chart on `per_day`, with its two series.](images/15-chart.png){fig-alt="The Item Properties of a Chart. Main Properties: Chart type Bar chart, Modify Chart Properties button, Flip axes unticked, Apply layer symbology colors. Data Source: Layer per_day; Sort by ticked, date_wib; Generate categories from the layer symbology unticked; a green plus and a red minus button over a list of two series, on peat and off peat; Modify Series button; Use only features visible within a map unticked; Use only features intersecting atlas feature unticked."}
+
+The chart of the season has one series, the detections of every day up to the page's day:
+
+![The series of the season chart: a number of days on the X axis, and the atlas day in the filter.](images/15-series.png){fig-alt="The Series Details panel of a chart. X-axis: day(\"date_wib\" - attribute(@atlas_feature, 'date_wib')). Y-axis: count. Filter with: \"date_wib\" <= attribute(@atlas_feature, 'date_wib')."}
+
+Its X axis is a number, not a date: `day("date_wib" - attribute(@atlas_feature, 'date_wib'))` is 0 on the day of the
+page, -7 a week before, -75 at the start of the season. A **Categorical** axis would print a label under each of the 75
+bars. An **Interval** axis, set in **Modify Chart Properties…**, prints one label every **Label interval**, here 7.
+
+The limits of the axes follow the data. Each of **Minimum X axis**, **Maximum Y axis** and the intervals has a
+data-defined button, and the expression behind it is computed when the page is drawn:
+
+```
+day(to_date(aggregate('per_day', 'min', "date_wib")) - attribute(@atlas_feature, 'date_wib')) - 1
+```
+
+for the start of the X axis, and for the top of the Y axis the largest count the chart shows, rounded up to a step of 500, or
+to a smaller step on a quiet day (18 detections give 20). The intervals are a quarter of that top. QGIS calls the
+larger of two numbers `max()`; there is no `greatest()`. And `aggregate(..., 'min', "date_wib")` gives a date and
+time, which `to_date()` turns back into a date.
+
+![Modify Chart Properties: the X axis is an Interval axis, and the axis limits are data-defined.](images/15-plot.png){fig-alt="The Bar Chart Plot Properties panel. Chart Ranges: Minimum X axis, Maximum X axis, Minimum Y axis and Maximum Y axis, each with a data-defined button; the buttons of Minimum X axis and Maximum Y axis are highlighted as active. Symbols list with one red symbol. X Axis: Axis type Interval, Major interval 7, Minor interval 7, Label interval 7, Label placement Every Value. Y Axis: Major interval, Minor interval and Label interval, each with an active data-defined button."}
+
+### Two limits of charts in an atlas
+
+**A chart in an atlas draws only the coverage layer.** The first design had a chart of the day's kabupaten, on
+`per_day_kab`. In the atlas export it drew no bars. Five test charts on one page tell why (ledger L45):
+
+| Chart on | Filter with | Bars, plain export | Bars, atlas export |
+|---|---|---|---|
+| `per_day_kab` | none | yes | **none** |
+| `per_day_kab` | `"date_wib" = to_date('2019-09-14')` | yes | **none** |
+| `per_day_kab` | `"date_wib" = attribute(@atlas_feature, 'date_wib')` | none (no atlas) | **none** |
+| `per_day` | `"date_wib" >= to_date('2019-09-01')` | yes | yes |
+| `per_day` | `"date_wib" > attribute(@atlas_feature, 'date_wib') - make_interval(days:=14)` | none (no atlas) | yes |
+
+A chart on another layer draws in a plain export and draws nothing in an atlas export, whatever its filter. A chart on
+the coverage layer draws in both. So both charts of the bulletin are on `per_day`, and the kabupaten of the day became
+a table.
+
+**No `aggregate()` in a series.** The first season chart counted its days from the first date of the season, with
+`aggregate('per_day', 'min', "date_wib")` in its X-axis expression. The page came out right. But `qgis_process`, which
+exports the page in the chain, wrote the PDF and then never ended: with that expression it had not ended after
+150 s and had to be stopped, while the same project with the expression of this chapter ended in 37.6 s (ledger L45).
+This is the hang of Chapter 14. A chart gathers its series in the background; keep `aggregate()` out of the series,
+and use it in the data-defined limits, which are computed when the page is drawn.
+
+## 7. Export without the window
+
+In the designer, **Atlas > Export Atlas as PDF…** writes every page of the atlas, 75 for the season. The chain needs one page, the
+day's, and no window. That is the algorithm **Export atlas layout as PDF (single file)**, `native:atlaslayouttopdf`,
+run as in Chapter 14 with the project and these inputs:
+
+```json
+{
+  "project_path": "C:/kalteng/daily/bulletin.qgz",
+  "inputs": {
+    "LAYOUT": "Daily bulletin",
+    "COVERAGE_LAYER": "per_day",
+    "FILTER_EXPRESSION": "\"date_wib\" = to_date('2019-09-14')",
+    "DPI": 200,
+    "TEXT_FORMAT": 1,
+    "OUTPUT": "C:/kalteng/daily/bulletins/bulletin_2019-09-14.pdf"
+  }
+}
+```
+
+Three of these are there because of what happened without them (ledgers L44, L45):
+
+- **FILTER_EXPRESSION needs COVERAGE_LAYER.** With the filter alone, the export ignored it and wrote all 75 pages, in
+  433 s. With the coverage layer given too, it wrote one page.
+- **TEXT_FORMAT 1** keeps text as text. Without it, or with 0, the labels and tables are drawn as outlines: the PDF
+  of 14 September had 43 words of text, from the HTML label only. With 1 it had 300, and the page can be searched and
+  read by a program.
+- **A day that is not there does not fail the run.** A filter that matches no page ends with exit code 0, the error "No
+  atlas features found" in the log, and no file. The chain of Chapter 14 checks that the PDF exists.
+
+The page of 14 September at 200 dpi is 4.9 MB, one A4 page of 210 × 297 mm, and took 32 to 41 s to export in the
+runs of this chapter, the start of `qgis_process` included (ledger L45).
+
+## 8. Check: the bulletin against a hand count
+
+A page that writes its own numbers needs checking once against numbers made another way. Count 14 September by hand
+from the detections of Chapter 3, `hotspots_snpp` and `hotspots_noaa20` inside the kabupaten of the province, with a `Counter` as in Chapter
+13 and the peat map sampled at each detection; take the events from `today/fire_events.gpkg`. Then read the text of
+the PDF and look for each number (ledger L45):
+
+| On the page | By hand | In the PDF |
+|---|---|---|
+| detections on the day, on peat, share | 11,910, 6,057, 51% | found |
+| kabupaten with the most | Pulang Pisau | found |
+| the five kabupaten, detections and share on peat | Pulang Pisau 3,187 64%, Kapuas 2,683 44%, Kotawaringin Timur 1,872 54%, Kota Palangkaraya 1,520 48%, Katingan 955 30% | found, all five |
+| fire events burning on the day | 381 | found |
+| since 1 July: detections, events, mostly on peat | 92,235, 1,415, 483 | found |
+| busiest day | 14 September | found |
+| the four largest events burning | 1148, 381, 22, 154, with kabupaten, first day, days, detections, peat | found, all four rows |
+
+Every number on the page is the number counted by hand. The two-week chart can be read the same way: on 14 September
+6,057 detections on peat and 5,853 off it, and on 13 September 5,381 and 4,968 (ledger L45).
+
+## Checkpoint
+
+You are ready for Chapter 16 when all of these are true:
+
+1. The layout `Daily bulletin` is an atlas over `per_day`, and its preview of 14 September shows 11,910 detections.
+2. Both charts draw bars in **Atlas > Export Atlas as PDF…** for that day.
+3. `daily.py --day 2019-09-14` ends with `done` and a PDF of one page.
+4. The text of that PDF can be selected, and its numbers are the ones in the table above.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A chart draws in the designer but not in the exported atlas | the chart is on a layer other than the coverage layer | put the chart on the coverage layer, or use a table |
+| The PDF is written but `qgis_process` never ends | `aggregate()` in a chart's series expression | move it to a data-defined axis limit |
+| All 75 days are exported | FILTER_EXPRESSION without COVERAGE_LAYER | give both |
+| The numbers in the PDF cannot be selected | text exported as outlines | `TEXT_FORMAT` 1 |
+| The axis stays at 0 to 10 | the data-defined expression fails, for example with `greatest()` | `max()`; test the expression in the expression dialog |
+| Event 1148 is written "1,148" | a number formatted as a quantity | `to_string("event")` |
+| The map rules show nothing in the main window | `@atlas_feature` exists only on an atlas page | expected |
+
+## What comes next
+
+The bulletin is a page for people who read pages. Part V puts the same data on the web: Chapter 16 cuts the season into
+tiles that a browser can show.

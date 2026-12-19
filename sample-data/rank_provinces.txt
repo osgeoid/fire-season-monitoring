@@ -1,0 +1,49 @@
+MODIS: 90,475 rows, type counts {0: 86621, 2: 2294, 1: 1519, 3: 41}
+VIIRS S-NPP: 437,281 rows, type counts {0: 424533, 2: 7189, 1: 4252, 3: 1307}
+VIIRS NOAA-20: 437,645 rows, type counts {0: 420220, 2: 11310, 1: 4335, 3: 1780}
+
+Indonesia, type 0, by sensor: {'MODIS': 86621, 'VIIRS NOAA-20': 420220, 'VIIRS S-NPP': 424533}
+
+By province and sensor:
+ sensor             MODIS  VIIRS NOAA-20  VIIRS S-NPP
+province                                            
+KALIMANTAN TENGAH  19295          90629        91746
+SUMATERA SELATAN   11100          51279        51595
+
+By month (VIIRS S-NPP):
+ province  KALIMANTAN TENGAH  SUMATERA SELATAN
+month                                        
+01                       40                46
+02                       47                33
+03                       60                52
+04                       20                41
+05                       80               227
+06                       91               225
+07                     2243               663
+08                    10683              3508
+09                    63370             19273
+10                     7100             19711
+11                     7867              7560
+12                      145               256
+
+Confidence (VIIRS S-NPP):
+ confidence            h     l      n
+province                            
+KALIMANTAN TENGAH  3650  3890  84206
+SUMATERA SELATAN   2233  2706  46656
+
+Day/night (VIIRS S-NPP):
+ daynight               D      N
+province                       
+KALIMANTAN TENGAH  43961  47785
+SUMATERA SELATAN   28576  23019
+
+Top provinces, VIIRS S-NPP:
+ province
+KALIMANTAN TENGAH      91746
+SUMATERA SELATAN       51595
+KALIMANTAN BARAT       43779
+RIAU                   32359
+JAMBI                  30731
+NUSA TENGGARA TIMUR    23516
+dtype: int64

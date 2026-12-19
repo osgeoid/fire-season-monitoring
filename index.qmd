@@ -1,6 +1,6 @@
 ---
-title: "Tutorial template"
-pagetitle: "Tutorial template"
+title: "QGIS Advanced: Automated Fire Season Monitoring"
+pagetitle: "QGIS Advanced: Automated Fire Season Monitoring"
 description: "A tutorial by OSGeo Indonesia. Tutorial dari OSGeo Indonesia."
 search: false
 toc: false
@@ -9,9 +9,9 @@ toc: false
 # third-party request. Without JavaScript the two links below do the job. Same as the root of osgeo.id.
 include-in-header:
   - text: |
-      <link rel="alternate" hreflang="id" href="https://osgeo.id/tutorial-template/id/">
-      <link rel="alternate" hreflang="en" href="https://osgeo.id/tutorial-template/en/">
-      <link rel="alternate" hreflang="x-default" href="https://osgeo.id/tutorial-template/">
+      <link rel="alternate" hreflang="id" href="https://osgeo.id/fire-season-monitoring/id/">
+      <link rel="alternate" hreflang="en" href="https://osgeo.id/fire-season-monitoring/en/">
+      <link rel="alternate" hreflang="x-default" href="https://osgeo.id/fire-season-monitoring/">
       <script>
       (function () {
         var prefs = (navigator.languages && navigator.languages.length)
@@ -22,6 +22,6 @@ include-in-header:
       </script>
 ---
 
-# Tutorial template
+# QGIS Advanced: Automated Fire Season Monitoring
 
 [Bahasa Indonesia](id/index.qmd){lang="id"} · [English](en/index.qmd){lang="en"}

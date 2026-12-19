@@ -1,0 +1,257 @@
+---
+title: "Chapter 11: Where the smoke goes"
+glance:
+  build: "the mean wind over the days of each of the 207 largest fire events, a wedge downwind of each event, and the number of people inside the wedges, counted by two routes, for the province and each kabupaten"
+  needs: "the project of Chapter 10, and `fire_events` of Chapter 6"
+  time: "about 90 minutes"
+  level: "advanced"
+---
+
+# Chapter 11: Where the smoke goes
+
+Chapter 10 showed the wind of the whole season. A fire event has its own days: event 2139 burned from 27 August to 3
+October, and what matters for it is the wind of those 38 days, not of the season. This chapter reads the wind of
+each large event over its own days, draws a wedge in the direction its smoke went, and counts the people inside.
+
+The wedge is a choice, stated before any number is computed: **45 degrees wide and 50 km long, centred on the mean
+wind direction of the event's days**. It is not a smoke model. Smoke rises, spreads, settles and is washed out by
+rain, and a dispersion model is the tool for that. The wedge answers a simpler question, honestly: whose
+neighbourhood lay downwind of a large fire, and how much does the answer depend on the size of the wedge? Section 8
+answers the second half.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- open the variables of a netCDF file as rasters, one band per time, and find the band of a given time;
+- sample hundreds of bands at points in one step, and average a window of them per feature with an array expression;
+- average wind as vectors, and say how steady it was;
+- draw wedge buffers whose direction comes from a field;
+- count people in overlapping areas without counting anyone twice, by two routes that must agree.
+
+## 1. The fires that matter
+
+Chapter 6 made `fire_events`, one polygon per event with the number of detections `n` and the dates `first_day` and
+`last_day`. Most events are small. Keep those with 100 detections or more: **Extract by expression**,
+`"n" >= 100`. That leaves **207** of the 3,003 events, which hold 116,500 detections, 73% of the 160,244 in events
+(ledger L40). Their first days run from 5 July to 15 November, and they lasted from 2 to 48 days, 12 days at the
+median (ledger L40).
+
+**Vector geometry > Centroids** on the result gives one point per event. Call it `event_points`.
+
+## 2. Why not the mesh
+
+The wind is a mesh layer already, so the obvious tool is the one Chapter 10 used for rain: **Export time series
+values from points of a mesh dataset**, at the event points. Run it on the wind group and look at the CSV: it has one
+value column, `10 metre wind`, and the values are the wind speed (ledger L38). For a vector group the export writes the
+magnitude only. The direction, which is what this chapter needs, is lost. The **Mesh Calculator** does not help
+either: its result is a scalar group (ledger L38).
+
+The same file opens as a raster. **Layer > Data Source Manager**, page **Raster**, the file
+`kalteng_era5_wind_2019.nc`, **Add**. QGIS asks which of the file's layers to add:
+
+![Select Items to Add, for the wind file.](images/11-sublayers.png){fig-alt="The dialog Select Items to Add, with the path of kalteng_era5_wind_2019.nc as a link at the top and a Search box. A table with the columns Item and Description has two rows, both selected: u10, [612x45x45] eastward_wind (32-bit floating-point), and v10, [612x45x45] northward_wind (32-bit floating-point). Below, the buttons Select All and Deselect All, a collapsed Options section, and the buttons Add Layers and Cancel."}
+
+Select both and **Add Layers**. Each is a raster of 612 bands, one per time, in EPSG:4326 (ledger L40). Band 1 is
+named `Band 001: time=1047480 (hours since 1900-01-01 00:00:00)`, which is 1 July 2019 00:00 UTC; each band is 6
+hours after the one before. So the four bands of day *d* of the season, counting 1 July as day 0, are bands
+4*d* + 1 to 4*d* + 4. That arithmetic is all the next sections need.
+
+## 3. All 612 times at each event
+
+**Processing Toolbox > Raster analysis > Sample raster values**: **Input layer** `event_points`, **Raster layer**
+`u10`, **Output column prefix** `u_`. Then again on the result, with `v10` and the prefix `v_`.
+
+![Sample raster values, on the u10 raster.](images/11-sample-dialog.png){fig-alt="The dialog of Sample raster values. Input layer event_points [EPSG:9489], Selected features only not ticked. Raster layer u10 [EPSG:4326]. Output column prefix [optional] u_. The output Sampled is a temporary layer, with Open output file after running algorithm ticked."}
+
+The algorithm samples every band, so the result has 1,224 new fields: `u_1` to `u_612` and `v_1` to `v_612`. Both runs
+together took 0.4 s (ledger L40). Call the result `event_wind`.
+
+A raster cell holds one value over its whole square, so each point takes the value of the grid node at the centre of
+its cell, the nearest node. The mesh would interpolate between nodes instead (Chapter 10, section 4). For the 207
+events the two differ by 1.2° in direction at the median and by 14.9° at most (ledger L40); for a 45° wedge, that
+does not matter.
+
+## 4. The wind of each event's own days
+
+An event that burned from day 57 to day 94 needs the mean of bands 229 to 380. The fields are numbered, so the
+window is a series of numbers, and an expression can visit each of them:
+
+```
+array_mean(array_foreach(
+  generate_series(day("first_day" - to_date('2019-07-01')) * 4 + 1,
+                  day("last_day" - to_date('2019-07-01')) * 4 + 4),
+  attribute(@feature, 'u_' || @element)))
+```
+
+`generate_series` makes the list of band numbers of the event's days, `attribute(@feature, 'u_' || @element)` reads
+the field of each, and `array_mean` averages them. `day()` of the difference of two dates is the number of days
+between them. Use it in **Processing Toolbox > Vector table > Field calculator**, field `u_mean`, type
+`Decimal (double)`:
+
+![The Field calculator with the mean of u over each event's days.](images/11-calc-mean.png){fig-alt="The dialog of the Field calculator algorithm. Input layer event_wind [EPSG:9489]. Field name u_mean, Result field type Decimal (double), Result field length 0, Result field precision 0. Under Formula, an expression builder with the tabs Expression and Function Editor: the expression with array_mean, array_foreach, generate_series and attribute(@feature, 'u_' || @element) on the left, the list of functions (Aggregates, Arrays, Color, Conditionals and more) in the middle. On the right, the algorithm's help."}
+
+Then, on each result in turn, four more fields:
+
+- `v_mean`: the same expression with `'v_'`;
+- `speed`: the same, with this inside `array_foreach`:
+
+  ```
+  sqrt(attribute(@feature, 'u_' || @element) ^ 2 + attribute(@feature, 'v_' || @element) ^ 2)
+  ```
+
+- `toward`: `degrees(azimuth(make_point(0, 0), make_point("u_mean", "v_mean")))`;
+- `steady`: `sqrt("u_mean" ^ 2 + "v_mean" ^ 2) / "speed"`.
+
+The five fields took 34.8 s (ledger L40). Directions are averaged as vectors: the mean of `u` and the mean of `v` give
+the mean wind, and `azimuth` turns it into degrees clockwise from north. Averaging angles directly would make the
+mean of 350° and 10° come out as 180°. `steady` is the measure of Chapter 10, section 5: near 1 when the wind
+held its direction, near 0 when it turned about.
+
+**Check.** The means are those of the raster cells under each point: computed again outside QGIS from the netCDF
+file, they differ by 0 (ledger L40).
+
+What the 207 events had (ledger L40):
+
+- The wind blew toward the north-west for 127 events and toward the north for 73; toward the north-east for 4 and
+  the west for 3; toward no other direction.
+- Mean speed 2.33 m/s at the median, from 1.15 to 7.96.
+- Steadiness 0.91 at the median. Only 8 events had a steadiness below 0.5, a wind too changeable for one wedge to
+  mean much.
+- Event 2139, Pulang Pisau, 27 August to 3 October: `u_mean` -2.09, `v_mean` 2.74, toward 323°, 3.57 m/s, steadiness
+  0.96.
+
+## 5. Wedges downwind
+
+**Processing Toolbox > Vector geometry > Create wedge buffers** on `event_wind`:
+
+- **Azimuth (degrees from North)**: click the data-defined button at its right and choose the field `toward`;
+- **Wedge width (in degrees)** 45;
+- **Outer radius** 50000 (the layer is in EPSG:9489, in metres); **Inner radius** 0.
+
+![Create wedge buffers, with the azimuth from the field toward.](images/11-wedge-dialog.png){fig-alt="The dialog of Create wedge buffers. Input layer event_wind [EPSG:9489]. Azimuth (degrees from North): the box is greyed at 0.000000 and the data-defined button at its right is highlighted in yellow. Wedge width (in degrees) 45.000000. Outer radius 50000.000000. Inner radius [optional] 0.000000. The output Buffers is a temporary layer. On the right, the help: the azimuth is the angle of the middle of the wedge, the width is split evenly on both sides of it, and the native output is CurvePolygon geometries, which may be segmentized to polygons depending on the output format."}
+
+The 207 wedges took less than a hundredth of a second. Each covers 981.7 km², which is π × 50² × 45/360: the area
+of a 45° slice of a 50 km circle (ledger L40). Check one: the wedge of event 12 is centred on 312.7°, the value of
+its `toward` (ledger L40).
+
+![The wedges over the population.](images/11-wedges-map.png){fig-alt="Map of the province with the kabupaten outlines, the population raster in grey (small grey patches for towns), and the event points in red, each with a translucent orange wedge. Almost all wedges point north or north-west. They crowd along the south of the province, from Kotawaringin Barat in the west to Kapuas in the east, and around Palangkaraya, where many overlap into a dark orange mass. A few lie in the centre and north-east. The north of the province has none."}
+
+![Around Palangkaraya.](images/11-wedges-zoom.png){fig-alt="A closer map of Palangkaraya and the land south of it. The city is a grey patch near the centre. Dozens of event points lie south and east of it, and their wedges, pointing north and north-west, overlap many times over the city, so that its area is deep orange. Wedges also overlap thickly in the south-east of the view."}
+
+The wedges overlap. Around Palangkaraya, a dozen or more cover the same streets.
+
+## 6. People in the wedges
+
+`data/kalteng_population_2019.tif` holds people per 100 m cell in 2019 (ledger L14). **Processing Toolbox > Raster
+analysis > Zonal statistics** on the wedges, **Statistics to calculate** `Sum`, gives the people in each wedge
+(ledger L40):
+
+| Event | Kabupaten | Toward | People in the wedge |
+|---|---|---|---|
+| 2324 | Pulang Pisau | 343° | 282,083 |
+| 241 | Kotawaringin Timur | 329° | 201,037 |
+| 250 | Kotawaringin Timur | 323° | 176,116 |
+| 411 | Kotawaringin Timur | 323° | 174,332 |
+| 2695 | Kota Palangkaraya | 352° | 165,667 |
+
+Do not add up that column. Summed over the 207 wedges it gives 3,826,866 people, more than the province's
+2,674,121 (ledger L40). A person under ten wedges is counted ten times. The question "how many people were downwind of
+a large fire" counts each person once: **Vector geometry > Dissolve** the wedges into one feature, then **Zonal
+statistics** on that. The picture shows the dissolved wedges as saved in section 7, in EPSG:4326:
+
+![Zonal statistics on the dissolved wedges.](images/11-zonal-dialog.png){fig-alt="The dialog of Zonal statistics. Input layer wedges_dissolved [EPSG:4326]. Raster layer kalteng_population_2019 [EPSG:4326]. Raster band Band 1: idn_pop_2019_CN_100m_R2025A_v1 (Gray). Output column prefix pop_. Statistics to calculate Sum. The output Zonal Statistics is a temporary layer."}
+
+**1,267,490 people** lived in the area of the dissolved wedges, which covers 59,622 km² (ledger L40). The
+dissolved wedges were in EPSG:9489 and the population in EPSG:4326; Zonal statistics matched them itself, and
+section 7 gets the same count. The sum over
+single wedges was 3.02 times that.
+
+## 7. Check: the same count on the raster
+
+The second route turns the wedges into a raster on the population's own grid and multiplies. First
+**Vector general > Reproject layer** the dissolved wedges to EPSG:4326, the CRS of the population, and save the
+result as a GeoPackage, `wedges_dissolved.gpkg`.
+
+**Processing Toolbox > GDAL > Vector conversion > Rasterize (vector to raster)** on the dissolved wedges: **A fixed
+value to burn** 1, **Output raster size units** Pixels, **Width/Horizontal resolution** 9001 and **Height/Vertical
+resolution** 8400, **Output extent** from the population layer, **Pre-initialize the output image with value** 0.
+The size and extent are those of the population raster (ledger L14), so the cells line up.
+
+Run it, and the mask is all zeros: 0 cells burned (ledger L40). Nothing warns. The wedges' arcs are true curves:
+the help of Create wedge buffers says its native output is CurvePolygon geometries, and that they may be turned into
+polygons "depending on the output format". In a GeoPackage they stay curved, and GDAL's rasterize burned nothing
+from them (ledger L40).
+
+**Vector geometry > Segmentize by maximum angle**, **Maximum angle between vertices (degrees)** 1, turns each arc into
+straight segments; the dissolved wedges become an ordinary MultiPolygon of 1,612 vertices (ledger L40). Save it to
+the GeoPackage again and rasterize that: 6,973,560 cells of 1.
+
+Then **Raster > Raster Calculator…**, population × mask, and **Raster analysis > Raster layer statistics** on the
+result: **Sum** 1,267,490 (ledger L40). The same as Zonal statistics, to the person.
+
+| Quantity | Zonal statistics | Rasterize and multiply | Ledger |
+|---|---|---|---|
+| People in the dissolved wedges | 1,267,490 | 1,267,490 | L40 |
+| Rasterize without Segmentize | | 0 cells | L40 |
+
+## 8. Who, and how sure
+
+**Zonal statistics** of the product raster on `kabupaten` splits the count (ledger L40). 1,261,587 of the 1,267,490
+people lived in the province, 47.2% of its population; the rest, about 5,900, lived across its borders. Each count is rounded on its own, so
+the rows below add up to 1,261,586.
+
+| Kabupaten | People in the wedges | Population | Share |
+|---|---|---|---|
+| Kotawaringin Timur | 363,955 | 429,255 | 84.8% |
+| Kota Palangkaraya | 293,583 | 293,832 | 99.9% |
+| Kotawaringin Barat | 97,139 | 271,220 | 35.8% |
+| Katingan | 92,425 | 162,801 | 56.8% |
+| Kapuas | 90,670 | 411,052 | 22.1% |
+| Pulang Pisau | 74,996 | 135,603 | 55.3% |
+| Seruyan | 69,671 | 163,034 | 42.7% |
+| Barito Selatan | 67,172 | 131,490 | 51.1% |
+| Gunung Mas | 55,472 | 135,219 | 41.0% |
+| Sukamara | 24,121 | 62,382 | 38.7% |
+| Lamandau | 22,979 | 97,792 | 23.5% |
+| Barito Timur | 9,280 | 114,151 | 8.1% |
+| Barito Utara | 119 | 154,323 | 0.1% |
+| Murung Raya | 4 | 111,967 | 0.0% |
+
+Almost all of Kota Palangkaraya was downwind of a large fire, and most of Kotawaringin Timur.
+
+How much of that is the wedge? The same count with other wedges (ledger L40):
+
+| Wedge | Area, km² | People, each once | Sum over single wedges |
+|---|---|---|---|
+| 45°, 25 km | 27,845 | 854,235 | 1,499,871 |
+| 30°, 50 km | 50,786 | 951,620 | 2,252,870 |
+| **45°, 50 km** | **59,622** | **1,267,490** | **3,826,866** |
+| 90°, 50 km | 76,473 | 1,670,802 | 8,385,443 |
+| 45°, 100 km | 109,031 | 2,111,651 | 18,881,098 |
+
+The count moves with the wedge: from 0.85 to 2.1 million. The sum over single wedges moves far more, from 1.5 to
+18.9 million, because longer and wider wedges overlap more. Report the number with the wedge that made it, and
+never as "people exposed to smoke": nobody measured smoke here.
+
+## Checkpoint
+
+You are ready for Chapter 12 when all of these are true:
+
+1. `event_points` has 207 points, and `event_wind` 1,224 fields more.
+2. Event 2139 blew toward 323° at a mean of 3.57 m/s.
+3. Each wedge is 981.7 km².
+4. Zonal statistics on the dissolved wedges and the rasterized mask both give 1,267,490.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The CSV of Export time series has speeds but no directions | the export writes the magnitude of a vector group | sample the netCDF as rasters, section 3 |
+| All wedges point north | Azimuth left at 0 instead of set from the field | the data-defined button, field `toward` |
+| People in the wedges is more than the province | wedges summed one by one | Dissolve first |
+| The rasterized mask is all zeros | curved wedge geometries | Segmentize by maximum angle before Rasterize |
+| The two routes differ | the mask is not on the population grid | width 9001, height 8400, extent of the population layer |
+
+## What comes next
+
+Chapters 5 to 7 built the fire events and their peat one dialog at a time. Part IV asks whether QGIS can do it every day by
+itself. Chapter 12 rebuilds the work of Chapters 5 to 7 as one model that decides for itself what to run.

@@ -1,0 +1,263 @@
+---
+title: "Bab 13: Python di QGIS"
+glance:
+  build: "dua sesi di Python console, yaitu deteksi per hari dan ST-DBSCAN dengan sembilan pengaturan, serta skrip Processing `fire_season_script.py`, yang memberi kejadian kebakaran, deteksi beserta gambutnya, serta kejadian di dalam dan di luar gambut yang sama dengan model `fire_season` baris demi baris, melaporkan progresnya, dan berhenti bila diminta"
+  needs: "proyek dari Bab 12"
+  time: "sekitar 120 menit"
+  level: "lanjut"
+translated-from: a4e6c922f2eb
+---
+
+# Bab 13: Python di QGIS
+
+Model dari Bab 12 adalah rantai dialog, dan model itu melakukan apa yang dilakukan dialog: satu proses, dengan
+nilai-nilai yang diketikkan. Sebagian pekerjaan bukan rantai. Menjalankan langkah yang sama dengan sembilan pengaturan
+berbeda lalu menaruh jawabannya dalam satu tabel adalah perulangan atas nilai-nilai, sedangkan model hanya dapat
+berulang atas fitur-fitur sebuah layer. Menerima satelit berapa pun jumlahnya, kini setelah salah satunya berhenti,
+memerlukan input yang tidak dapat diberikan oleh sepasang input model yang tetap.
+
+QGIS menjalankan Python. **Python console** menjawab sebuah pertanyaan dalam beberapa baris, terhadap layer-layer yang
+sudah terbuka. **Skrip Processing** adalah alat seperti algoritme mana pun di Toolbox, dengan input, output, bilah
+progres, dan log, yang ditulis sebagai sebuah kelas Python. Bab ini mengerjakan keduanya, dan berakhir di tempat Bab 12
+berakhir: skrip harus memberi angka-angka model dengan tepat.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- membaca fitur-fitur sebuah layer dari Python console dan menghitungnya dengan Python biasa;
+- menjalankan algoritme Processing apa pun dari Python dengan `processing.run`, di dalam perulangan atas pengaturan;
+- menulis skrip Processing dengan input, output, dan parameter lanjutan, lalu menambahkannya ke Toolbox;
+- melaporkan progres dan pesan dari sebuah skrip, dan berhenti dengan rapi saat pengguna membatalkannya;
+- memeriksa sebuah skrip terhadap sebuah model, baris demi baris.
+
+## 1. Console
+
+**Plugins > Python Console** (Ctrl+Alt+P) membuka sebuah panel dengan prompt. Console ini berjalan di dalam QGIS itu
+sendiri: proyek yang terbuka adalah `QgsProject.instance()`, dan setiap kelas API QGIS sudah diimpor. Ambil
+`viirs_season`, 181.386 deteksi musim ini di provinsi (Bab 5):
+
+```python
+layer = QgsProject.instance().mapLayersByName("viirs_season")[0]
+layer.featureCount()
+```
+
+Jawabannya `181386`. Sekarang hitung deteksi setiap hari, dengan `Counter` dari pustaka standar Python:
+
+```python
+from collections import Counter
+per_day = Counter(f["date_wib"].toString("yyyy-MM-dd") for f in layer.getFeatures())
+per_day.most_common(5)
+```
+
+![Python console: layer itu memiliki 181.386 fitur, dan kelima hari tersibuk semuanya jatuh pada September.](images/13-console.png){fig-alt="Jendela QGIS dengan panel Python Console terbuka di bawah peta. Baris-barisnya berbunyi: layer = QgsProject.instance().mapLayersByName(\"viirs_season\")[0]; layer.featureCount() dengan jawaban 181386; from collections import Counter; per_day = Counter(f[\"date_wib\"].toString(\"yyyy-MM-dd\") for f in layer.getFeatures()); per_day.most_common(5) dengan jawaban 2019-09-14 11910, 2019-09-13 10349, 2019-09-11 8241, 2019-09-19 6798, 2019-09-15 6603. Panel Layers mendaftar kalteng_peat_cifor, viirs_season, hotspots_snpp, hotspots_noaa20, dan kabupaten; peta menampilkan kabupaten-kabupaten."}
+
+`f["date_wib"]` adalah objek tanggal, bukan teks, jadi `toString` mengubahnya menjadi kunci. Perulangan itu membaca
+setiap fitur satu kali, dalam 7,5 detik di sini (ledger L42). Musim ini memiliki deteksi pada 152 dari 153 harinya, dan
+kelima hari tersibuk semuanya jatuh pada September (ledger L42):
+
+| Hari (WIB) | Deteksi |
+|---|---|
+| 14 September | 11.910 |
+| 13 September | 10.349 |
+| 11 September | 8.241 |
+| 19 September | 6.798 |
+| 15 September | 6.603 |
+
+**Pemeriksaan.** Hitungan yang sama untuk satu hari dengan sebuah ekspresi, di pratinjau kalkulator field atau di
+dialog ekspresi alat apa pun:
+
+```
+aggregate('viirs_season', 'count', "fid", filter:="date_wib" = to_date('2019-09-14'))
+```
+
+Hasilnya 11.910, sama dengan `Counter` (ledger L42).
+
+## 2. Sembilan pengaturan dalam satu perulangan
+
+Bab 5 memilih jarak 750 m dan jendela waktu 48 jam. Seberapa besar jumlah kejadian kebakaran bergantung pada pilihan
+itu? Untuk menjawabnya, ST-DBSCAN harus dijalankan sembilan kali, sekali untuk setiap pasangan, dan model tidak dapat
+berulang atas nilai-nilai. Di console, `processing.run` menjalankan algoritme Toolbox mana pun menurut id-nya, dengan
+parameter-parameternya dalam sebuah dictionary:
+
+```python
+import processing
+rows = []
+for eps in (500, 750, 1000):
+    for hours in (24, 48, 72):
+        r = processing.run("native:stdbscanclustering", {
+            "INPUT": layer, "DATETIME_FIELD": "t_utc", "MIN_SIZE": 5,
+            "EPS": eps, "EPS2": hours * 3600000, "DBSCAN*": False,
+            "FIELD_NAME": "CLUSTER_ID", "SIZE_FIELD_NAME": "CLUSTER_SIZE",
+            "OUTPUT": "memory:"})
+        rows.append((eps, hours, r["NUM_CLUSTERS"]))
+rows
+```
+
+`EPS2`, jendela waktu, dinyatakan dalam milidetik: 48 jam adalah 172.800.000, jebakan dari Bab 5 dan 12 (ledger L29, L41). Id dan
+nama parameter sebuah algoritme ada di dialognya: **Advanced > Copy as Python Command** di bagian bawah dialog
+Processing mana pun menyalin pemanggilannya ke clipboard, terisi dengan nilai-nilai yang sedang ada di dialog.
+
+Setiap proses memakan waktu 13 sampai 15 detik di sini, kesembilannya sekitar dua menit (ledger L42):
+
+| Jarak | Jendela waktu | Kejadian kebakaran | Deteksi dalam kejadian | Noise |
+|---|---|---|---|---|
+| 500 m | 24 jam | 3.538 | 146.592 | 34.794 |
+| 500 m | 48 jam | 3.071 | 152.136 | 29.250 |
+| 500 m | 72 jam | 2.811 | 155.329 | 26.057 |
+| 750 m | 24 jam | 3.506 | 155.934 | 25.452 |
+| **750 m** | **48 jam** | **3.003** | **160.244** | **21.142** |
+| 750 m | 72 jam | 2.688 | 163.047 | 18.339 |
+| 1.000 m | 24 jam | 3.254 | 159.189 | 22.197 |
+| 1.000 m | 48 jam | 2.780 | 163.017 | 18.369 |
+| 1.000 m | 72 jam | 2.472 | 165.571 | 15.815 |
+
+Pengaturan Bagian II memberi 3.003 kejadiannya, dan itu sekaligus pemeriksaan bagi perulangan itu sendiri. Di antara
+kesembilan pengaturan, jumlah kejadian berkisar dari 2.472 sampai 3.538, faktor 1,43, sedangkan porsi deteksi yang
+termasuk dalam sebuah kejadian hanya bergeser dari 81% ke 91%. Jumlah kejadian jauh lebih bergantung pada pengaturan
+daripada jumlah deteksi dalam kejadian. Buletin yang melaporkan "kejadian kebakaran" harus menyebutkan pengaturan mana
+yang menghasilkannya.
+
+Console melupakan apa yang diketik saat QGIS ditutup. **Show Editor** di toolbar console membuka sebuah panel tempat
+baris-baris yang sama dapat disimpan sebagai file dan dijalankan lagi. Untuk alat yang dijalankan orang lain dari
+Toolbox, dengan sebuah dialog, langkah berikutnya adalah skrip.
+
+## 3. Skrip Processing
+
+Di Processing Toolbox, tombol Python membuka sebuah menu: **Create New Script…**, **Create New Script from
+Template…**, **Open Existing Script…**, dan **Add Script to Toolbox…**. Templatnya adalah algoritme yang berfungsi,
+yang menyalin sebuah layer; templat itu memperlihatkan bagian-bagian yang dimiliki setiap skrip. Daripada mengetik
+seluruh skrip, buka skrip bab ini, `qgis/fire_season_script.py` di repositori tutorial, dengan **Open Existing
+Script…**. Skrip itu mengerjakan apa yang dikerjakan `fire_season`.
+
+![Processing Script Editor pada `initAlgorithm`: input-input, ketiga parameter lanjutan, keempat output.](images/13-editor.png){fig-alt="Processing Script Editor yang menampilkan baris 49 sampai 98 dari fire_season_script.py. initAlgorithm menambahkan sebuah QgsProcessingParameterMultipleLayers bernama VIIRS detections, one layer per satellite; sebuah feature source Area; dua parameter tanggal, Season start 2019-07-01 dan Season end 2019-11-30; sebuah raster Peat; lalu daftar tiga parameter lanjutan, Distance m 750, Time window 48 kali 3600000, dan Minimum cluster size 5, yang ditandai FlagAdvanced, dengan satuan jendela waktu diatur ke jam; dan empat tujuan vektor, Fire events, Events on peat, Events off peat, dan Detections with peat. Di bawahnya dimulai processAlgorithm dengan QgsProcessingMultiStepFeedback(9, feedback) dan fungsi pembantu run yang mengembalikan None jika feedback.isCanceled()."}
+
+Sebuah skrip adalah satu kelas, turunan dari `QgsProcessingAlgorithm`. Bagian-bagiannya, berurutan:
+
+**Nama.** `name()` adalah `fireseason`, `displayName()` adalah `Fire season`, dan `group()` adalah `fire_season`. Di
+Toolbox skrip ini muncul sebagai **Scripts > fire_season > Fire season**, dan id-nya `script:fireseason`.
+
+**Input dan output**, dideklarasikan di `initAlgorithm`:
+
+| Nama | Ditampilkan sebagai | Tipe | Bawaan |
+|---|---|---|---|
+| `detections` | VIIRS detections, one layer per satellite | beberapa layer, titik | |
+| `area` | Area | poligon | |
+| `season_start`, `season_end` | Season start, Season end | tanggal | 2019-07-01, 2019-11-30 |
+| `peat` | Peat | raster | |
+| `distance_m` | Distance m (lanjutan) | angka | 750 |
+| `time_window` | Time window (lanjutan) | durasi | 48 jam |
+| `minimum_cluster_size` | Minimum cluster size (lanjutan) | integer | 5 |
+| `fire_events`, `events_on_peat`, `events_off_peat`, `detections_with_peat` | empat output | vektor | |
+
+Model memiliki dua input untuk dua satelit. Skrip ini menerima daftar layer, sebanyak yang ada. Hal itu kini penting:
+satelit Suomi NPP milik NOAA, S-NPP dari tahun 2019, berhenti mengirimkan data pada 2 November 2026, dan NASA
+mengarahkan penggunanya ke NOAA-20 dan NOAA-21 (ledger L43). Skrip yang sama berjalan pada S-NPP dan NOAA-20 untuk 2019
+dan pada NOAA-20 dan NOAA-21 saat ini. Ketiga pengaturan pengklasteran ditandai sebagai lanjutan, sehingga dialog
+menyembunyikannya di bawah **Advanced Parameters** dengan nilai-nilai Bagian II.
+
+**Pekerjaannya**, di `processAlgorithm`. Setiap langkah adalah satu `processing.run`, seperti di console, dengan tiga
+argumen tambahan:
+
+```python
+def run(step, alg, params):
+    if feedback.isCanceled():
+        return None
+    steps.setCurrentStep(step)
+    return processing.run(alg, params, context=context, feedback=steps, is_child_algorithm=True)
+```
+
+`context` dan `feedback` adalah milik proses yang sedang berjalan: langkah-langkahnya menulis ke log dan bilah
+progresnya, dan `steps` adalah `QgsProcessingMultiStepFeedback` yang memberi masing-masing dari sembilan langkah
+sepersembilan bilah. `is_child_algorithm=True` menjaga layer-layer sementara dari langkah-langkah itu tetap di dalam
+proses, alih-alih menambahkannya ke proyek.
+
+Conditional branch dari Bab 12 menjadi sebuah `if`:
+
+```python
+n = QgsProcessingUtils.mapLayerFromString(detections, context).featureCount()
+feedback.pushInfo(f"{n} detections between {start} and {end} in the area")
+if n == 0:
+    feedback.pushWarning(f"No VIIRS detections between {start} and {end} in this area")
+    return {}
+```
+
+Feature filter menjadi satu langkah dengan dua output: **Extract by expression** menulis fitur-fitur yang cocok dengan
+`"peat_mean" >= 0.5` ke `OUTPUT` dan sisanya ke `FAIL_OUTPUT`, di sini kejadian di gambut dan di luar gambut.
+
+Menyimpan skrip baru, atau menyimpan sebuah skrip dengan nama lain, membuka folder `processing/scripts` profil QGIS
+Anda, dan Toolbox memuat ulang skrip-skripnya setiap kali ada yang disimpan: skrip yang disimpan di sana langsung
+muncul. Skrip yang disimpan di tempat lain, misalnya di folder proyek, ditambahkan dengan **Add Script to Toolbox…**.
+
+![Skrip di Processing Toolbox, ditemukan dengan mencari "fire season".](images/13-toolbox.png){fig-alt="Jendela QGIS dengan panel Processing Toolbox di kanan. Kotak pencariannya berisi fire season, dan pohon di bawahnya menampilkan Scripts, lalu fire_season, lalu Fire season. Python Console terbuka di bawah peta."}
+
+![Dialog skrip, dengan Advanced Parameters terbuka.](images/13-dialog.png){fig-alt="Dialog Fire season. VIIRS detections, one layer per satellite: 2 inputs selected. Area: kabupaten EPSG:9489. Season start 7/1/19, Season end 11/30/19. Peat: kalteng_peat_cifor EPSG:4326. Advanced Parameters, dalam keadaan terbuka: Distance m 750.000000, Time window 48.000000 hours, Minimum cluster size 5. Output: Fire events, Events on peat, Events off peat, dan Detections with peat, masing-masing Save to temporary file dengan Open output file after running algorithm tercentang. Panel bantuan di kanan mendeskripsikan algoritme itu. Di bagian bawah: Advanced, Run as Batch Process, Run, dan Close."}
+
+## 4. Progres, pesan, dan Cancel
+
+Jalankan pada `hotspots_snpp` dan `hotspots_noaa20` (keduanya di dalam daftar), `kabupaten`, 1 Juli sampai 30
+November, dan peta gambut. Bilah progres bergerak langkah demi langkah; dalam proses ini bilah itu diperbarui 1.308
+kali (ledger L42). Tab **Log** menampilkan baris-baris dari skrip itu sendiri di antara baris-baris dari
+langkah-langkahnya:
+
+```
+181386 detections between 2019-07-01 and 2019-11-30 in the area
+3003 fire events
+```
+
+Satu langkah juga menulis sebuah peringatan: "No spatial index exists for input layer, performance will be severely
+degraded" (ledger L42). Langkah-langkah itu menulis ke layer sementara yang tidak memiliki indeks spasial; meski
+begitu, seluruh proses hanya memakan waktu 47,3 detik di sini, dibandingkan 54,8 detik untuk model (ledger L41, L42).
+
+**Cancel** ditangani oleh `run`, yang menanyakan `feedback.isCanceled()` sebelum setiap langkah dan tidak mengembalikan
+apa pun begitu jawabannya ya; skrip kemudian tidak mengembalikan output. Dibatalkan pada 40%, skrip berhenti setelah
+19,3 detik tanpa output dan tanpa menulis file apa pun (ledger L42).
+
+Dengan musim 1 sampai 2 Januari 2019, skrip berakhir dalam 0,2 detik dengan peringatan "No VIIRS detections between
+2019-01-01 and 2019-01-02 in this area" dan tanpa output, seperti cabang pada model (ledger L42).
+
+## 5. Pemeriksaan: skrip dibandingkan dengan model
+
+Bab 12 menyimpan output `fire_season` untuk provinsi. Bandingkan dengan output skrip, baris demi baris, pada setiap
+field (ledger L42):
+
+| Output | Model | Skrip | Baris identik |
+|---|---|---|---|
+| Fire events | 3.003 | 3.003 | ya, begitu pula 3.003 garis luarnya |
+| Events on peat | 1.098 | 1.098 | ya |
+| Events off peat | 1.905 | 1.905 | ya |
+| Detections with peat | 181.386, 87.298 di gambut | 181.386, 87.298 di gambut | ya |
+
+Perbandingannya dilakukan pada `event`, `n`, `t_start`, `t_end`, `first_day`, `last_day`, `days`, `kabupaten`, dan
+`n_kab` dari setiap kejadian, `peat_mean` dari kejadian-kejadian yang dipisahkan, serta `t_utc`, `CLUSTER_ID`, dan
+`peat_1` dari setiap deteksi. Langkah yang sama, pengaturan yang sama, jawaban yang sama: skrip ini adalah model itu,
+dalam bentuk tulisan.
+
+Skrip di repositori, seperti juga `fire_events` sebagaimana dibangun oleh `qgis/model_ch12.py`, punya satu langkah
+lebih banyak daripada yang dijelaskan Bab 12, yang ditambahkan di Bab 17: **Geometry by expression** sebelum **Convex
+hull**, untuk kejadian yang deteksinya terletak pada satu garis. Langkah ini tidak mengubah satu pun baris di atas
+(ledger L48, L50).
+
+## Checkpoint
+
+Anda siap untuk Bab 14 bila semua hal ini benar:
+
+1. Perulangan di console memberi 3.003 kejadian untuk 750 m dan 48 jam.
+2. **Scripts > fire_season > Fire season** ada di Processing Toolbox.
+3. Dijalankan pada provinsi dengan kedua satelit, skrip memberi 3.003 kejadian, 1.098 di gambut dan 1.905 di luar
+   gambut.
+4. Cancel menghentikannya tanpa menulis output.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| `IndexError: list index out of range` pada `mapLayersByName` | tidak ada layer dengan nama itu di proyek | nama persis seperti yang ditampilkan panel Layers |
+| `toString` tidak ditemukan pada `f["date_wib"]` | field itu bertipe teks di layer tersebut, bukan tanggal | pakai nilainya apa adanya, atau `to_date` dalam ekspresi |
+| 7.777 kejadian, bukan 3.003 | `EPS2` atau jendela waktu diberikan dalam jam | milidetik: 48 × 3.600.000 |
+| "Seems there is no valid script in the file." | file itu tidak memiliki kelas turunan `QgsProcessingAlgorithm` | mulai dari **Create New Script from Template…** |
+| Skrip tidak ada di Toolbox | disimpan di luar `processing/scripts` | **Add Script to Toolbox…** |
+
+## Selanjutnya
+
+Skrip dan model sama-sama membutuhkan QGIS yang terbuka dan seseorang yang menekan Run. Bab 14 menjalankan keduanya
+tanpa jendela sama sekali: dari baris perintah, setiap pagi, dengan file FIRMS hari itu diambil lebih dulu dan sebuah
+log untuk dibaca bila ada yang salah.

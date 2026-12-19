@@ -1,0 +1,223 @@
+---
+title: "Bab 5: Dari titik panas ke kejadian kebakaran"
+glance:
+  build: "layer `viirs_events` di `kalteng.gpkg`: 181.386 deteksi VIIRS musim ini di provinsi, masing-masing dengan kejadian kebakaran tempatnya bergabung, atau ditandai sebagai noise"
+  needs: "proyek dari Bab 4"
+  time: "sekitar 60 menit"
+  level: "lanjut"
+translated-from: 173da1a33d5b
+---
+
+# Bab 5: Dari titik panas ke kejadian kebakaran
+
+Berapa kebakaran yang terjadi di Kalimantan Tengah pada 2019? Bukan 91.746: itu adalah berapa kali satu satelit
+melihat panas di sebuah piksel (ledger L24). Satu kebakaran gambut yang membara selama sebulan terlihat dua kali
+sehari oleh setiap satelit, di puluhan piksel setiap kalinya, dan menghasilkan ribuan deteksi. Untuk menghitung
+kebakaran, deteksi-deteksi yang saling berkaitan harus dikelompokkan terlebih dahulu.
+
+Bab ini mengelompokkannya dengan dua algoritme pengklasteran di QGIS: DBSCAN, yang hanya melihat jarak, dan ST-DBSCAN,
+yang juga melihat waktu. Keduanya membutuhkan sebuah jarak, dan ST-DBSCAN juga sebuah jendela waktu. Bab ini memilih
+keduanya dengan mengukur data, bukan dengan menebak, dan memeriksa bahwa tidak ada deteksi yang hilang atau terhitung
+dua kali.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menggabungkan deteksi dari dua satelit menjadi satu layer;
+- menjelaskan bagaimana DBSCAN memutuskan apa yang termasuk klaster dan apa yang termasuk noise;
+- memilih jarak sebuah pengklasteran dari jarak antara piksel-piksel yang bertetangga;
+- memilih jendela waktu dari seberapa cepat tempat yang sama terlihat terbakar lagi;
+- menyebutkan mengapa pengklasteran yang hanya memakai ruang menggabungkan kebakaran-kebakaran yang terjadi dengan
+  selang berbulan-bulan;
+- memeriksa sebuah pengklasteran: setiap titik berada di satu klaster atau di noise, dan sebuah kasus batas yang harus
+  memberi jawaban yang sudah diketahui.
+
+## 1. Satu layer deteksi VIIRS
+
+Bab 3 menunjukkan bahwa S-NPP dan NOAA-20 melihat kebakaran yang sama dalam piksel berukuran sama, dengan selang
+sekitar 50 menit. Untuk mengelompokkan deteksi menjadi kebakaran, keduanya adalah satu instrumen: kebakaran yang
+terlihat oleh keduanya adalah satu kebakaran yang lebih sering terlihat. MODIS, dengan piksel enam atau tujuh kali
+lebih besar, tidak disertakan (ledger L25).
+
+**Processing Toolbox > Vector general > Merge vector layers**: **Input layers** `hotspots_snpp` dan `hotspots_noaa20`,
+**Destination CRS** EPSG:9489, dan biarkan **Merged** sebagai layer sementara. Layer itu memiliki 357.953 titik,
+180.850 + 177.103, dan dua field baru, `layer` dan `path`, yang menyebutkan asal setiap titik (ledger L28).
+
+**Jangan simpan hasil merge langsung ke GeoPackage.** Kedua input memuat field `fid`, yang dinomori mulai dari 1 di
+masing-masing input, dan merge mempertahankannya: hanya 180.850 dari 357.953 nilainya yang berbeda. GeoPackage
+membutuhkan `fid` yang unik. Di komputer penulis, Merge yang disimpan langsung ke `kalteng.gpkg` dari jendela QGIS
+menghasilkan layer berisi 180.850 titik, dengan deteksi NOAA-20 hilang, tanpa pesan galat; menyimpan layer sementara
+dengan **Export > Save Features As…** gagal karena kuncinya duplikat (ledger L28). Jadi hapus field itu dulu:
+**Processing Toolbox > Vector table > Drop field(s)** pada `Merged`, **Fields to drop** `fid`, dan simpan **Remaining
+fields** ke `kalteng.gpkg` sebagai `viirs`. GeoPackage menomori ulang titik-titiknya. Periksa jumlahnya: 357.953.
+
+Lalu pertahankan musim dan provinsi. **Processing Toolbox > Vector selection > Extract by expression** pada `viirs`,
+dengan ekspresi dari Bab 2:
+
+```
+"kabupaten" IS NOT NULL
+AND "date_wib" >= to_date(@season_start)
+AND "date_wib" <= to_date(@season_end)
+```
+
+Simpan ke `kalteng.gpkg` sebagai `viirs_season`: 181.386 titik, 91.256 dari S-NPP dan 90.130 dari NOAA-20 (ledger
+L28). Kali ini filternya memakai `date_wib`, tanggal di Palangka Raya, bukan tanggal UTC di file.
+
+## 2. DBSCAN: klaster dalam ruang
+
+DBSCAN, singkatan dari density-based spatial clustering of applications with noise, membutuhkan dua angka: sebuah
+**jarak** dan sebuah **ukuran klaster minimum**. Titik yang memiliki sedikitnya sebanyak itu titik dalam jarak itu,
+termasuk dirinya sendiri, adalah titik inti (core point). Titik-titik inti yang saling berada dalam jarak itu termasuk
+dalam satu klaster, begitu pula titik-titik di dekat sebuah titik inti yang tidak menjadi titik inti sendiri, yaitu
+titik tepi (border point). Selebihnya adalah **noise**. Sebuah klaster dapat berbentuk apa pun dan berukuran berapa
+pun; klaster itu terus tumbuh selama masih ada titik inti yang meneruskannya.
+
+**Jarak berapa?** Dua deteksi dari satu kebakaran dalam satu lintasan terletak di piksel-piksel yang bertetangga.
+Seberapa jauh jaraknya? Untuk setiap deteksi, ukur jarak ke deteksi lain yang terdekat dari satelit yang sama dan
+lintasan yang sama:
+
+| | Jarak |
+|---|---|
+| median | 392 m |
+| persentil ke-90 | 618 m |
+| persentil ke-95 | 871 m |
+| porsi dalam 750 m | 93,4% |
+
+Ledger L28, untuk 166.386 deteksi yang memiliki tetangga dari lintasan yang sama dalam jarak 2 km. Mediannya mendekati
+satu piksel VIIRS di nadir, 375 m (ledger L26), dan 750 m, dua piksel, mencakup 93,4% tetangga. Jarak bab ini adalah
+**750 m**. Ukuran klaster minimum tetap pada nilai bawaan, **5**: sebuah kebakaran harus terlihat dalam sedikitnya
+lima piksel-lintasan agar dihitung sebagai sebuah kejadian.
+
+![Dialog DBSCAN clustering.](images/05-dbscan.png){fig-alt="Dialog DBSCAN clustering. Input layer viirs_season [EPSG:9489], Minimum cluster size 5, Maximum distance between clustered points 750.000000 meters, Advanced Parameters tertutup, dan output Clusters sebagai layer sementara. Panel bantuan menyebutkan bahwa algoritme ini membutuhkan ukuran klaster minimum, minPts, dan jarak maksimum, eps."}
+
+**Processing Toolbox > Vector analysis > DBSCAN clustering**: **Input layer** `viirs_season`, **Minimum cluster size**
+5, **Maximum distance between clustered points** 750 meters, dan di bawah **Advanced Parameters** biarkan **Treat
+border points as noise (DBSCAN\*)** tidak dicentang dan nama-nama field seperti yang diberikan (`CLUSTER_ID`,
+`CLUSTER_SIZE`). Prosesnya memakan waktu beberapa detik:
+
+| | DBSCAN, 750 m, 5 |
+|---|---|
+| klaster | 1.384 |
+| deteksi dalam klaster | 173.184 |
+| noise | 8.202 |
+| klaster terbesar | 22.416 deteksi |
+
+Ledger L28. Klaster terbesar memuat satu dari setiap delapan deteksi. Warnai klaster-klasternya untuk melihat
+alasannya: di **Symbology**, **Simple Marker**, dan di samping **Fill color** pilih **Edit…** di bawah data-defined
+override, lalu masukkan
+
+```
+color_hsl(("CLUSTER_ID" * 47) % 360, 70, 45)
+```
+
+yang memberi setiap klaster rona warnanya sendiri tanpa satu entri legenda per klaster.
+
+![DBSCAN: satu klaster mencakup seluruh area gambut sepanjang musim.](images/05-dbscan-map.png){fig-alt="Tampilan berukuran sekitar 50 kali 40 km di Pulang Pisau dengan klaster-klaster DBSCAN, masing-masing dengan warnanya sendiri, dan noise sebagai titik-titik abu-abu kecil. Satu klaster berwarna kuning kehijauan mengisi sebagian besar tampilan, berupa cincin lebar dari titik-titik yang sangat rapat dengan celah di tengahnya; di sekelilingnya terdapat klaster-klaster kecil berwarna merah, biru, ungu, dan oranye, serta satu klaster biru besar di kanan atas."}
+
+Klaster terbesar, 22.416 deteksi di Pulang Pisau, berlangsung dari 5 Juli sampai 30 November menurut tanggal WIB,
+dengan deteksi pada 119 hari (ledger L28). Lanskap gambut yang terbakar pada Agustus, lagi pada September, dan lagi
+pada Oktober tampak di peta sebagai satu petak deteksi yang rapat, dan DBSCAN, yang tidak tahu kapan sebuah titik
+terlihat, menggabungkannya menjadi satu klaster. Ruang saja tidak dapat membedakan tiga kebakaran di satu tempat dari
+satu kebakaran yang berlangsung tiga bulan.
+
+## 3. ST-DBSCAN: klaster dalam ruang dan waktu
+
+ST-DBSCAN, DBSCAN spasio-temporal, menambahkan jarak kedua, dalam waktu: dua titik bertetangga hanya jika keduanya
+berada dalam jarak 750 m **dan** dalam jendela waktu satu sama lain. Algoritme ini membutuhkan field bertipe tanggal
+dan waktu; `t_utc` adalah field seperti itu, dan sebagai saat yang sebenarnya, field itu memberi selang yang benar
+antara dua lintasan mana pun (Bab 3).
+
+**Jendela waktu berapa?** Untuk setiap deteksi, cari deteksi berikutnya dalam jarak 750 m pada lintasan yang lebih
+kemudian, dan ukur berapa lama sesudahnya deteksi itu datang:
+
+| Deteksi berikutnya dalam 750 m datang dalam | Porsi dari semua deteksi |
+|---|---|
+| 1 jam | 37,9% |
+| 13 jam | 67,2% |
+| 25 jam | 79,4% |
+| 49 jam | 82,5% |
+| 73 jam | 83,9% |
+| 7 hari | 86,4% |
+| tidak pernah dalam musim ini | 9,3% |
+
+Ledger L28. Porsinya naik tajam sampai satu hari, lalu mendatar. Dalam satu jam, sebagian besar adalah satelit lain
+pada lintasan yang sama; dalam 13 jam, lintasan berikutnya pada siang atau malam hari; dalam 25 jam, lintasan yang
+sama sehari kemudian. Setelah itu, setiap hari tambahan hanya menambah sedikit. Jendela **48 jam** menjaga sebuah
+kebakaran tetap utuh ketika lintasan-lintasan selama satu hari tidak melihatnya, karena tertutup awan atau asap
+(ledger L16), dan menambah 3,1 poin dibandingkan 24 jam; lebih dari itu, sebuah jendela sebagian besar hanya
+menggabungkan kebakaran-kebakaran yang terpisah.
+
+![Dialog ST-DBSCAN clustering, dengan jendela waktu 48 jam.](images/05-stdbscan.png){fig-alt="Dialog ST-DBSCAN clustering. Input layer viirs_season [EPSG:9489], Date/time field t_utc, Minimum cluster size 5, Maximum distance between clustered points 750.000000 meters, Maximum time duration between clustered points 48.000000 hours, Advanced Parameters tertutup, dan output Clusters sebagai layer sementara. Panel bantuan mendaftar referensi untuk DBSCAN dan ST-DBSCAN."}
+
+**Processing Toolbox > Vector analysis > ST-DBSCAN clustering**: **Input layer** `viirs_season`, **Date/time field**
+`t_utc`, **Minimum cluster size** 5, **Maximum distance between clustered points** 750 meters, **Maximum time duration
+between clustered points** 48 hours. Simpan **Clusters** ke `kalteng.gpkg` sebagai `viirs_events`.
+
+| Jendela waktu | Kejadian | Dalam kejadian | Noise | Terbesar | Durasi median |
+|---|---|---|---|---|---|
+| 12 jam | 4.626 | 145.490 | 35.896 | 3.843 | 0,5 hari |
+| 24 jam | 3.506 | 155.934 | 25.452 | 6.997 | 1,0 hari |
+| **48 jam** | **3.003** | **160.244** | **21.142** | **7.439** | **1,6 hari** |
+| 72 jam | 2.688 | 163.047 | 18.339 | 7.661 | 2,0 hari |
+
+Ledger L28. Durasi sebuah kejadian adalah waktu dari deteksi pertamanya sampai deteksi terakhirnya. Setiap jendela
+memberi hitungan kebakaran yang berbeda, dan tidak satu pun yang merupakan angka "yang sebenarnya": hitungannya
+bergantung pada apa yang Anda sebut satu kebakaran. Yang dapat dikatakan bab ini adalah mengapa bab ini memilih 48
+jam, dan bahwa pilihan itu berasal dari data.
+
+![ST-DBSCAN: tempat yang sama, kini menjadi beberapa kejadian.](images/05-stdbscan-map.png){fig-alt="Tampilan yang sama dengan kejadian-kejadian dari viirs_events. Cincin yang tadinya satu klaster kini terpecah menjadi banyak kejadian dengan warna berbeda: sebuah pita oker melintang di barat laut, hijau di bagian timur, petak-petak biru tua dan merah di sepanjang selatan, potongan-potongan hijau toska dan ungu di barat, sering kali saling bertumpang tindih di tempat yang sama terbakar pada waktu yang berbeda."}
+
+**Satu jebakan untuk nanti.** Dialog menerima jendela waktu dalam satuan yang ditampilkan di sampingnya, secara bawaan
+jam. Skrip yang menjalankan algoritme ini dengan `processing.run` memberikan angkanya dalam milidetik, jadi 48 jam
+adalah `172800000` (ledger L29). Bab 13 menjalankannya dari Python dan kembali ke soal ini.
+
+## 4. Pemeriksaan: tidak ada yang hilang, tidak ada yang ganda, dan sebuah batas yang diketahui
+
+**Setiap deteksi berada di satu kejadian atau di noise.** Buka kalkulator field pada `viirs_events` dan lihat
+pratinjau ekspresi-ekspresi ini, satu per satu:
+
+| Ekspresi | Pratinjau |
+|---|---|
+| `count("CLUSTER_ID")` | 160.244 |
+| `count_missing("CLUSTER_ID")` | 21.142 |
+| `count_distinct("CLUSTER_ID")` | 3.003 |
+| `maximum("CLUSTER_SIZE")` | 7.439 |
+
+![Pemeriksaan: deteksi dalam kejadian ditambah noise memberi seluruh layer.](images/05-check.png){fig-alt="Field Calculator pada viirs_events dengan ekspresi count_distinct("CLUSTER_ID") dan Preview: 3003. Create a new field tercentang, Output field name kosong, dan tombol OK berwarna abu-abu."}
+
+`count` menghitung deteksi yang memiliki kejadian, `count_missing` deteksi yang tidak memilikinya (ledger L28).
+Bersama-sama: 160.244 + 21.142 = 181.386, yaitu setiap titik `viirs_season`. Sebuah titik memiliki satu `CLUSTER_ID`
+atau tidak sama sekali, jadi tidak ada titik yang dapat berada di dua kejadian.
+
+**Jendela waktu yang lebih panjang daripada musim memberi hasil DBSCAN biasa.** Jalankan ST-DBSCAN sekali lagi pada
+`viirs_season` dengan jarak dan ukuran yang sama dan jendela 10.000 jam, lebih dari setahun. Setiap pasangan titik
+kemudian cukup dekat dalam waktu, dan hanya jarak yang tersisa: hasilnya harus sama dengan hasil DBSCAN. Memang sama:
+1.384 klaster, 8.202 noise, terbesar 22.416, dan deteksi yang sama di setiap klaster (ledger L28). Pemeriksaan seperti
+ini, sebuah batas yang jawabannya diketahui, memberi tahu Anda bahwa algoritme melakukan apa yang Anda kira, sebelum
+Anda memercayainya di tempat jawabannya tidak diketahui.
+
+## Checkpoint
+
+Anda siap untuk Bab 6 bila semua hal ini benar:
+
+1. `kalteng.gpkg` memuat `viirs` (357.953 titik), `viirs_season` (181.386), dan `viirs_events` (181.386).
+2. Di `viirs_events`, `count_distinct("CLUSTER_ID")` bernilai 3.003 dan `count_missing("CLUSTER_ID")` 21.142.
+3. DBSCAN dengan 750 m dan 5 memberi 1.384 klaster, dan ST-DBSCAN dengan 10.000 jam memberi hasil yang sama.
+4. Anda dapat menyebutkan dalam satu kalimat mengapa jendela waktunya 48 jam.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| `viirs` memiliki 180.850 titik, bukan 357.953 | Merge disimpan langsung ke GeoPackage, NOAA-20 hilang karena `fid` duplikat | merge sementara, **Drop field(s)** `fid`, lalu simpan |
+| Menyimpan hasil merge gagal dengan "UNIQUE constraint failed" | `fid` duplikat yang sama | **Drop field(s)** `fid` dulu |
+| `viirs_season` memiliki sekitar 182.000 titik tetapi sebagian di luar musim | difilter pada `acq_date` | filter pada `date_wib` |
+| ST-DBSCAN tidak mencantumkan `t_utc` sebagai field tanggal/waktu | field itu dibuat sebagai teks | Bab 3, bagian 5: tipe **Date & Time** |
+| ST-DBSCAN memberi hasil yang sama dengan DBSCAN | jendela waktunya jauh terlalu panjang, atau satuannya hari atau tahun | 48 **hours** |
+| Hampir semuanya noise | jaraknya dimasukkan dalam derajat, atau layer dalam EPSG:4326 | EPSG:9489, 750 meters |
+| Semua klaster berwarna sama | warna data-defined dipasang pada garis tepi, bukan pada isian | **Fill color** |
+
+## Selanjutnya
+
+Setiap kejadian kini adalah sekumpulan deteksi dengan sebuah nomor. Bab 6 mengubah setiap kumpulan menjadi satu baris:
+kapan kejadian itu mulai dan berakhir, berapa lama berlangsung, garis luar deteksi-deteksinya dan seberapa cepat garis
+luar itu tumbuh, lalu membangun tabel yang sama dengan cara kedua.

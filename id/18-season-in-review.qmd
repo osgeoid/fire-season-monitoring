@@ -1,0 +1,220 @@
+---
+title: "Bab 18: Tinjauan satu musim"
+glance:
+  build: "tidak ada layer baru: tiga ukuran musim ini berdampingan (deteksi VIIRS, bekas terbakar Bab 9, dan luas kebakaran SiPongi), deteksi per km² terbakar di enam provinsi, porsi di gambut menurut setiap ukuran, daftar hal yang tidak dapat dikatakan buletin, dan daftar periksa setiap pemeriksaan dalam tutorial ini"
+  needs: "deteksi beserta gambutnya dari Bab 13, mask lahan terbakar dari Bab 9, dan tabel SiPongi dari Bab 1"
+  time: "sekitar 90 menit"
+  level: "lanjut"
+translated-from: 839d061b6a9b
+---
+
+# Bab 18: Tinjauan satu musim
+
+Tujuh belas bab mengukur musim kebakaran 2019 di Kalimantan Tengah sepotong demi sepotong. Setiap potongan diperiksa
+melalui jalur kedua, dan setiap pemeriksaan lolos. Itu membuat setiap angka benar untuk apa yang dihitungnya. Itu tidak
+membuat angka-angka itu menjawab pertanyaan yang dibawa pembaca ke sebuah buletin kebakaran: berapa luas yang
+terbakar, di mana, dan seberapa parah?
+
+Bab terakhir ini menyandingkan tiga ukuran musim ini, dan ketiganya tidak sejalan. Perbedaan itulah hal paling
+berguna untuk mengakhiri tutorial ini, karena dari situlah terlihat apa yang dapat dan tidak dapat diemban setiap
+ukuran. Lalu sebuah daftar hal yang tidak dapat dikatakan buletin, dan daftar periksa setiap pemeriksaan, untuk musim
+berikutnya.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menyebutkan apa yang diukur oleh hitungan deteksi, luas terbakar hasil pemetaan, dan luas kebakaran resmi;
+- menyandingkan angka dari analisis Anda sendiri dengan angka yang dipublikasikan, dan menyebutkan apa yang ditunjukkan
+  perbandingan itu dan apa yang tidak dapat ditunjukkannya;
+- mengukur besaran yang sama pada raster dengan Zonal statistics dan pada titik dengan Sample raster values;
+- mendaftar hal-hal yang tidak dapat disampaikan buletin harian deteksi titik panas kepada pembacanya;
+- menyimpan daftar periksa berisi pemeriksaan, agar musim berikutnya dapat diperiksa dengan cara yang sama.
+
+## 1. Tiga ukuran satu musim
+
+| Ukuran | Bab | Yang dihitung | 2019, Kalimantan Tengah |
+|---|---|---|---|
+| Deteksi VIIRS | 2, 3 | piksel panas pada saat satelit melintas, 375 m di nadir (ledger L16) | S-NPP 91.746 dalam setahun, NOAA-20 90.630 (ledger L25) |
+| Bekas terbakar | 9 | lahan yang dNBR-nya naik 0,27 atau lebih antara 25 Juli dan 23 Oktober, pada 20 m, di dua tile Sentinel-2 | 2.582 km² di kedua tile (ledger L35) |
+| Luas kebakaran | 1 | SiPongi: luas kebakaran yang diinterpretasikan dari Landsat 8 dengan titik panas, pemeriksaan lapangan, dan laporan regu pemadam kebakaran (ledger L11) | 3.177 km², 317.749 ha, dalam setahun (ledger L10) |
+
+Sebuah hitungan, sebuah luas pada sebagian provinsi selama tiga bulan, dan sebuah luas untuk seluruh provinsi selama
+setahun. Tidak satu pun dapat diubah menjadi yang lain tanpa sebuah asumsi. Bab ini membuat asumsi-asumsi itu satu per
+satu, dan menyatakan masing-masing secara terang.
+
+## 2. Bekas terbakar di dalam provinsi
+
+Kedua tile Bab 9 menjangkau keluar provinsi. Hitung apa yang jatuh di dalamnya, pada lahan provinsi itu sendiri.
+
+1. **Vector geometry > Dissolve** `kabupaten`, tanpa field: satu poligon, yaitu provinsi.
+2. **Raster analysis > Zonal statistics** dengan **Input layer** provinsi itu, **Raster layer** `burned_sieved.tif`
+   dari Bab 9, dan **Statistics to calculate** **Count** dan **Sum**.
+
+![Zonal statistics mask lahan terbakar pada provinsi: Count dan Sum.](images/18-zonal.png){fig-alt="Dialog Zonal statistics. Input layer: Dissolved [EPSG:4326]. Raster layer: burned_sieved [EPSG:32749]. Raster band: Band 1 (Gray). Output column prefix: sebuah garis bawah. Statistics to calculate: Count,Sum. Di bawah Outputs, Zonal Statistics: Create temporary layer. Di kanan, bantuan algoritme itu: algoritme ini menghitung statistik sebuah layer raster untuk setiap fitur layer poligon yang bertumpang tindih dengannya."}
+
+Mask lahan terbakar bernilai 1 untuk terbakar, 0 untuk tidak terbakar, dan nodata di tempat awan, bayangan, atau air
+di-mask. Karena itu **Count** adalah jumlah piksel yang dipertahankan di provinsi dan **Sum** jumlah piksel yang
+terbakar; pada 20 m satu piksel adalah 0,0004 km². Count 38.118.503, Sum 4.880.049 (ledger L49): 15.247 km²
+dipertahankan dan 1.952 km² terbakar, 12,8% dari lahan yang dipertahankan.
+
+| | km² | Bagian |
+|---|---|---|
+| Provinsi (Bab 1, zona 49S) | 153.546 | |
+| Piksel kedua tile yang dipertahankan di provinsi | 15.247 | 9,9% dari provinsi |
+| Yang terbakar di atasnya, 25 Juli sampai 23 Oktober | 1.952 | 12,8% dari lahan yang dipertahankan |
+| SiPongi, seluruh provinsi, sepanjang tahun | 3.177 | 2,1% dari provinsi |
+
+Pada sepersepuluh provinsi, dalam tiga bulan, luas bekas terbakar mencapai 61% dari yang dicatat SiPongi untuk seluruh
+provinsi sepanjang tahun (ledger L49).
+
+**Diperbesar ke seluruh provinsi? Dua cara, dua jawaban.** Jika bagian provinsi lainnya terbakar seperti lahan yang
+dipertahankan di kedua tile, 12,8% dari 153.546 km² akan menjadi 19.657 km². Itu jelas salah, dan deteksi menunjukkan
+sebabnya: kedua tile dipilih di Bab 8 di sekitar kejadian 2139, kejadian terbesar musim ini, dan tile di sebelah
+utaranya. Ambil sampel mask lahan terbakar pada 159.669 deteksi di antara kedua citra
+(**Raster analysis > Sample raster values**): 59.640 jatuh pada piksel yang dipertahankan, 37,4% dari deteksi itu, di
+atas 9,9% lahan (ledger L49). Jika sebaliknya luas terbakar mengikuti deteksi, provinsi itu akan memiliki
+1.952 km² × 159.669 / 59.640 = 5.226 km², 1,6 kali angka SiPongi (ledger L49).
+
+Angka kedua itu bertumpu pada satu asumsi, yaitu bahwa satu deteksi mewakili luas terbakar yang sama di mana pun di
+provinsi. Bagian 3 menunjukkan bahwa tidak demikian. Bekas terbakar pun memiliki ketidakpastiannya sendiri, yang diukur
+di Bab 9: 28% luas bekas terbakar tidak memiliki deteksi dalam jarak 375 m, yang bisa berupa kebakaran yang tidak
+terlihat oleh satelit atau vegetasi yang hilang karena alasan lain, dan ambang 0,10 alih-alih 0,27 menggandakan luas
+terbakar (ledger L35). SiPongi sendiri direvisi dari waktu ke waktu (ledger L11).
+
+Yang memang ditunjukkan perbandingan ini: dua ukuran yang dibuat secara independen, dari satelit yang berbeda dengan
+metode yang berbeda, menunjukkan orde besaran luas terbakar yang sama, yaitu ribuan km², bukan ratusan atau puluhan ribu.
+Dari data ini, tidak satu pun dapat memberi luas itu dengan ketelitian lebih baik daripada faktor sekitar dua.
+
+## 3. Deteksi bukan luas
+
+Bab 1 mencatat bahwa pada 2019 Kalimantan Tengah memiliki 1,8 kali deteksi Sumatera Selatan untuk luas kebakaran yang
+sedikit lebih kecil. Lakukan hal yang sama untuk enam provinsi dengan deteksi S-NPP terbanyak (ledger L23), terhadap
+luas kebakaran SiPongi 2019 dari tabel Bab 1 (ledger L10):
+
+| Provinsi | Deteksi S-NPP | SiPongi, km² | Deteksi per km² terbakar |
+|---|---|---|---|
+| Jambi | 30.731 | 565,93 | 54,3 |
+| Riau | 32.359 | 905,50 | 35,7 |
+| Kalimantan Tengah | 91.746 | 3.177,49 | 28,9 |
+| Kalimantan Barat | 43.779 | 1.519,19 | 28,8 |
+| Nusa Tenggara Timur | 23.516 | 1.369,20 | 17,2 |
+| Sumatera Selatan | 51.595 | 3.367,98 | 15,3 |
+
+Ledger L49. Indonesia secara keseluruhan: 424.533 deteksi S-NPP pada 16.493 km², 25,7 per km². Satu provinsi memberi
+tiga setengah kali deteksi provinsi lain untuk luas kebakaran yang sama. Peringkat provinsi menurut deteksi adalah
+peringkat menurut deteksi, bukan menurut luas kebakaran, dan buletin yang menghitung deteksi tidak boleh dibaca sebagai
+buletin yang mengukur luas.
+
+Pada lahan yang dipertahankan dari kedua tile di dalam provinsi, deteksi S-NPP di antara kedua citra memberi 15,5 per
+km² bekas terbakar (ledger L49), dibandingkan 28,9 per km² luas SiPongi untuk provinsi sepanjang tahun. Periodenya
+berbeda dan begitu pula luasnya, jadi keduanya tidak dapat dibandingkan secara cermat. Keduanya lagi-lagi berada dalam
+selisih faktor dua.
+
+## 4. Gambut menurut tiga ukuran
+
+Bab 7 menemukan 48,1% deteksi musim ini berada di gambut, pada 17,2% luas provinsi (ledger L31). Pada lahan yang
+dipertahankan di kedua tile, dengan peta gambut ditempatkan pada grid 20 m mask lahan terbakar (ledger L49):
+
+| Pada lahan yang dipertahankan di kedua tile | Porsi di gambut |
+|---|---|
+| Lahan itu sendiri | 53,7% |
+| Lahan yang terbakar | 55,4% (1.080,5 km²) |
+| Deteksi di antara kedua citra | 60,6% |
+
+Lahan terbakar mengikuti lahannya: 13,2% gambut yang dipertahankan terbakar, dan 12,3% sisanya. Deteksi lebih condong
+ke gambut daripada lahan terbakar: 33,5 deteksi per km² terbakar di gambut, dihitung pada grid bagian 7 (36.152 pada
+1.080,5 km²) dan 27,0 di luar gambut (23.489 pada 871,5 km²) (ledger L49). Data ini tidak dapat mengatakan sebabnya.
+Kebakaran yang membara di gambut selama berminggu-minggu mungkin terdeteksi pada banyak lintasan, tetapi tutorial ini
+belum mengujinya, dan peta gambutnya adalah milik CIFOR, bukan peta resmi Indonesia, yang tidak terbuka (ledger L9).
+
+## 5. Yang tidak dapat dikatakan buletin
+
+Buletin Bab 15 menyatakan angka-angkanya dengan benar. Berikut pertanyaan-pertanyaan yang tidak dapat dijawabnya, dan
+bab-bab yang mengukur sebabnya:
+
+| Buletin tidak dapat mengatakan | Karena | Ledger |
+|---|---|---|
+| berapa luas yang terbakar | satu deteksi adalah satu piksel panas pada satu lintasan, dan deteksi per km² terbakar berkisar dari 15 sampai 54 antarprovinsi | L16, L49 |
+| bahwa sebuah kebakaran tidak terjadi | kebakaran terlewat di bawah awan, asap, atau tajuk pohon, dan di antara lintasan; VIIRS melintas antara pukul 11 dan 13 serta antara pukul 23 dan 01 WIB | L16, L25 |
+| berapa banyak kebakaran yang terjadi | satu kebakaran dapat terlihat oleh dua satelit dalam satu lintasan: 56,2% deteksi S-NPP memiliki deteksi NOAA-20 dalam jarak 375 m | L25 |
+| apa tepatnya sebuah kejadian kebakaran | kejadian bergantung pada jarak dan jendela waktu: 2.472 sampai 3.538 dari deteksi yang sama; batas wilayah memecahnya | L41, L42 |
+| bahwa hari ini dapat dibandingkan dengan 2019 | S-NPP berakhir pada 2 November 2026; file terkini berasal dari NOAA-20 dan NOAA-21, near-real-time, tanpa `type` | L17, L43, L44 |
+| di mana gambut resmi berada | peta gambutnya milik CIFOR; peta resminya tidak terbuka | L8, L9 |
+| siapa yang menghirup asapnya | baji Bab 11 adalah jangkauan yang patut diwaspadai, bukan model ke mana asap pergi | L40 |
+| angka kabupaten yang akan diberikan BPS | batas wilayah BIG menggambar Sukamara dan Lamandau secara berbeda dari keputusan yang dipakai BPS | L18, L21 |
+
+Tidak satu pun dari hal ini merupakan alasan untuk tidak menerbitkan buletin. Hal-hal inilah yang perlu diketahui
+footer-nya dan para pembacanya.
+
+## 6. Daftar periksa
+
+Setiap bab diakhiri dengan pemeriksaan: satu besaran, diukur dengan dua cara, atau dibandingkan dengan sebuah batas
+yang jawabannya sudah diketahui.
+
+| Bab | Pemeriksaan | Hasil | Ledger |
+|---|---|---|---|
+| 1 | luas provinsi dibandingkan dengan BPS | 153.546 km² di zona 49S, 0,07% di atas BPS | L18, L21 |
+| 2 | deteksi di provinsi dengan field, ekspresi, dan SQL | 91.746 tiga kali | L24 |
+| 3 | deteksi per hari dengan Statistics by categories dan dengan SQL | 269 hari, 91.746, sama hari demi hari | L25 |
+| 4 | frame animasi dibandingkan dengan hari | 153 frame, setiap hari sama | L27 |
+| 5 | setiap deteksi berada di satu kejadian atau di noise; jendela 10.000 jam memberi DBSCAN | 160.244 + 21.142 = 181.386; 1.384 klaster DBSCAN | L28 |
+| 6 | tabel kejadian dengan Aggregate dan dengan SQL | 3.003 kejadian, sama untuk setiap kejadian | L30 |
+| 7 | deteksi di gambut dengan raster dan dengan poligon | 87.298 dengan kedua cara, tidak ada yang hanya lewat satu jalur | L31 |
+| 8 | awan dari band SCL dibandingkan dengan katalog | sama pada 4 dari 4 scene | L32 |
+| 9 | bekas terbakar dibandingkan dengan deteksi | 72,0% luas bekas terbakar dalam jarak 375 m dari sebuah deteksi | L35 |
+| 10 | nilai mesh dibandingkan dengan netCDF yang dibaca dengan GDAL | sama melalui API; Identify menukar x dan y | L38 |
+| 11 | penduduk di dalam baji dengan Zonal statistics dan dengan rasterize | 1.267.490 dengan kedua cara | L40 |
+| 12 | model dibandingkan dengan Bagian II | 3.003 kejadian, 87.298 di gambut | L41 |
+| 13 | skrip dibandingkan dengan model | identik baris demi baris | L42 |
+| 14 | proses terjadwal dibandingkan dengan dialog | identik baris demi baris | L44 |
+| 15 | buletin dibandingkan dengan hitungan manual | setiap angka ditemukan | L45 |
+| 16 | tile dibandingkan dengan rumus | 1.131 dari 1.131, sama di setiap zoom | L46 |
+| 17 | skrip dengan perbaikan hull dibandingkan dengan Bab 13 | identik baris demi baris; kini skrip itu berjalan untuk seluruh Kalimantan | L48 |
+| 18 | bekas terbakar dan deteksi dengan Zonal statistics dan Sample raster values dibandingkan dengan grid | piksel sama; deteksi 59.640 dan 59.641 | L49 |
+
+Untuk musim baru, jalankan lagi pemeriksaan-pemeriksaan ini dengan urutan ini. Pemeriksaan yang gagal lebih awal
+menghemat pekerjaan bab-bab sesudahnya.
+
+## 7. Pemeriksaan: dua jalur menuju bekas terbakar
+
+Bagian 2 memakai Zonal statistics dan Sample raster values. Skrip pemeriksaan bab ini menghitung piksel yang sama
+dengan cara lain: skrip itu me-rasterize provinsi ke grid mask lahan terbakar dengan GDAL, lalu membaca piksel-piksel
+deteksi dari sebuah array (ledger L49).
+
+| Besaran | Zonal statistics, Sample raster values | GDAL dan sebuah array |
+|---|---|---|
+| Piksel yang dipertahankan di provinsi | 38.118.503 | 38.118.503 |
+| Piksel terbakar di provinsi | 4.880.049 | 4.880.049 |
+| Deteksi di antara kedua citra pada piksel yang dipertahankan | 59.640 | 59.641 |
+| di antaranya pada piksel terbakar | 50.878 | 50.878 |
+
+Zonal statistics memakan waktu 10,4 detik dan Sample raster values 1,6 detik. Pikselnya sama sampai yang terakhir,
+walaupun mask-nya dalam UTM zone 49S (EPSG:32749) dan provinsinya tidak: `kabupaten` yang disimpan di Bab 1, dalam
+EPSG:9489, dan `kabupaten` dari `kalteng_boundaries.gpkg`, dalam EPSG:4326, memberi dua hitungan yang sama. Dari
+159.669 deteksi di antara kedua citra, Sample raster values memberi 1 kepada 50.878, 0 kepada 8.762, dan tidak ada
+nilai kepada 100.029, yang berada di luar tile atau pada piksel yang di-mask: satu deteksi lebih sedikit pada lahan
+yang dipertahankan daripada yang ditemukan array. Tutorial ini tidak menelusuri deteksi yang mana itu; satu dari
+59.641 tidak mengubah satu pun porsi di atas (ledger L49).
+
+## Checkpoint
+
+Anda telah menyelesaikan tutorial ini bila semua hal ini benar:
+
+1. Zonal statistics `burned_sieved.tif` pada provinsi memberi 1.952 km² terbakar.
+2. Anda dapat menyebutkan dalam satu kalimat mengapa 19.657 km² salah.
+3. Anda dapat menyebutkan tiga hal yang tidak dapat dikatakan buletin, dan bab yang mengukur masing-masing.
+4. Setiap baris daftar periksa adalah pemeriksaan yang sudah Anda jalankan.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Sample raster values memberi NULL untuk sebagian besar deteksi | deteksi itu berada di luar kedua tile atau pada piksel yang di-mask: 100.029 dari 159.669 | hitung hanya deteksi yang memiliki nilai, 0 atau 1 |
+| Luas yang dipertahankan jauh lebih besar dari 15.247 km² | nodata mask belum diatur, sehingga piksel yang di-mask dihitung sebagai 0 | nodata 255 pada `burned_sieved.tif` |
+| Tabel enam provinsi memberi angka lain | `luas_ha` dibaca sebagai teks, atau sebagai `to_real` dari format Indonesia | ekspresi Bab 1 |
+
+## Selanjutnya
+
+Ini bab terakhir. Rantai Bagian IV akan berjalan untuk musim berikutnya apa adanya: atur `LIVE_SEASON_START` di bagian
+atas `daily.py` ke hari pertama musim, biarkan tugas terjadwal mengambil hari-harinya, dan ketika musim berakhir,
+jalankan lagi daftar periksa. Jika sebuah pemeriksaan gagal, bab yang membuat pemeriksaan itu menunjukkan tempat yang
+harus dilihat.

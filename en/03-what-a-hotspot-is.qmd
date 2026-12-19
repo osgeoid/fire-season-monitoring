@@ -1,0 +1,335 @@
+---
+title: "Chapter 3: What a hotspot is"
+glance:
+  build: "the layers `hotspots_noaa20` and `hotspots_modis` beside `hotspots_snpp`, all three with the instant of the pass in UTC and the date and hour in WIB, and a count per day made two ways"
+  needs: "the project of Chapter 2"
+  time: "about 75 minutes"
+  level: "advanced"
+---
+
+# Chapter 3: What a hotspot is
+
+Chapter 2 counted 91,746 red dots and asked nothing of them beyond where they fell. A dot is not a fire. It is the
+centre of a pixel in which a sensor saw something hotter than its surroundings, at one moment, from orbit
+(ledger L16). How big that pixel was, how sure the algorithm was, whether it was day or night, and what time it was on
+the ground are all in the fields that Chapter 2 passed over.
+
+This chapter reads those fields for three sensors side by side: VIIRS on Suomi NPP, VIIRS on NOAA-20, and MODIS on
+Aqua and Terra. On the way it meets the one trap of this tutorial that gives wrong answers without an error message:
+time zones.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- say what one hotspot stands for on the ground, and draw it at its real size;
+- compare the confidence of VIIRS and MODIS detections, which are written in different ways;
+- turn the UTC date and time of a pass into a date and hour in WIB that are the same on every computer;
+- explain why a datetime field in a GeoPackage can change with the time zone of the computer that wrote it;
+- find the same fire seen by two satellites, and say why the nearest neighbour is not always the right one;
+- count per day with Statistics by categories and with a virtual layer, and check one against the other.
+
+## 1. Two more sensors
+
+Load `firms_viirs_noaa20_2019.csv` and `firms_modis_2019.csv` exactly as Chapter 2 loaded the S-NPP file:
+**Layer > Add Layer > Add Delimited Text Layer…**, X field `longitude`, Y field `latitude`, **Geometry CRS**
+EPSG:4326, **Use spatial index** ticked. Give each the provider filter `"type" = 0`, run **Join attributes by
+location** against `kabupaten` with **are within** and one-to-one, and save the result into `kalteng.gpkg` as
+`hotspots_noaa20` and `hotspots_modis`, in EPSG:9489. Then remove the two CSV layers.
+
+| Layer | Sensor | Rows with `type` 0 | In the province |
+|---|---|---|---|
+| `hotspots_snpp` | VIIRS on Suomi NPP | 180,850 | 91,746 |
+| `hotspots_noaa20` | VIIRS on NOAA-20 | 177,103 | 90,630 |
+| `hotspots_modis` | MODIS on Aqua and Terra | 39,627 | 19,295 |
+
+Counts from ledger L3 and L25. The two VIIRS sensors are the same instrument on two satellites that pass about 50
+minutes apart (ledger L16), and they see nearly the same number of fires. MODIS sees about a fifth as many. The next section shows why.
+
+## 2. How big is a hotspot?
+
+FIRMS gives the size of every pixel in two fields: `scan`, across the satellite's path, and `track`, along it
+(ledger L26). A VIIRS pixel is about 375 m wide straight below the satellite and a MODIS pixel about 1 km, and both
+grow towards the edge of the swath, where the sensor looks at the ground at a slant.
+
+Open the Field Calculator on `hotspots_snpp`, tick **Create virtual field**, name it `px_km2`, type **Decimal number
+(real)**, expression:
+
+```
+"scan" * "track"
+```
+
+Do the same on `hotspots_modis`. The fields are in kilometres (ledger L26), so `px_km2` is the area of the pixel in km².
+
+| Sensor | Smallest | Median | Largest |
+|---|---|---|---|
+| VIIRS (S-NPP) | 0.137 km² | 0.198 km² | 0.624 km² |
+| MODIS | 1.000 km² | 1.320 km² | 9.600 km² |
+
+Ledger L25, detections in the province. A typical MODIS pixel covers the ground of six or seven VIIRS pixels, and at
+the edge of its swath one MODIS pixel covers almost 10 km². A fire of 1,000 m², which MODIS can detect (ledger L16),
+fills less than a thousandth of a median MODIS pixel: the dot says "there is a fire somewhere in here", never "the fire is here".
+
+To see it, draw each dot as its pixel. In **Layer Properties > Symbology** of each layer, choose **Simple Marker**,
+shape square, and set **Size** in **Map Units** instead of millimetres: 375 for the two VIIRS layers and 1000 for
+MODIS, MODIS with no fill. Filter all three on one day, `"date_wib" = '2019-09-13'` (the field comes in section 5;
+come back to this step after it), and zoom to a fire.
+
+![One fire on 13 September 2019, as three sensors saw it.](images/03-fire.png){fig-alt="The QGIS window with the layers hotspots_modis, hotspots_noaa20, hotspots_snpp, kabupaten and provinsi, provinsi switched off. The map, at a scale of 1:60740 in EPSG:9489, shows a sand-coloured kabupaten crossed on the left by a thin boundary line. Over it lie hundreds of small translucent squares, red for S-NPP and blue for NOAA-20, in long clusters running from the top to the bottom of the view, overlapping each other but not lined up. Larger squares outlined in orange, the MODIS pixels, are scattered over the clusters, each several times the size of a small square; a few orange squares stand apart with no small squares inside."}
+
+The view is 18 km by 12 km in Kapuas, around the 10 km square that had more S-NPP detections on 13 September (WIB)
+than any other in the province, 210 (ledger L25). In it are 251 S-NPP
+squares in red, 212 NOAA-20 squares in blue and 29 MODIS squares in orange outline. The VIIRS squares of the two
+satellites overlap but do not coincide: their pixels do not fall on one grid. Each MODIS square covers several VIIRS
+squares, and some MODIS squares have no VIIRS square inside them at all. What looks like one front of fire is, to the
+sensors, a few hundred separate pixels, each one "hot somewhere inside".
+
+## 3. How sure was the sensor?
+
+Open the attribute table of `hotspots_snpp` and of `hotspots_modis` and compare the column `confidence`. VIIRS writes
+a letter: `l` low, `n` nominal, `h` high. MODIS writes a number from 0 to 100. The MODIS user guide groups the numbers
+into the same three classes: below 30 low, 30 to below 80 nominal, 80 and above high (ledger L17).
+
+To put the two side by side, give `hotspots_modis` a field with the letter. Field Calculator, **Create a new field**,
+name `conf_class`, type **Text (string)**, expression:
+
+```
+CASE
+  WHEN "confidence" < 30 THEN 'l'
+  WHEN "confidence" < 80 THEN 'n'
+  ELSE 'h'
+END
+```
+
+![The MODIS confidence number made a class with CASE.](images/03-classes.png){fig-alt="The Field Calculator on hotspots_modis. Create a new field is ticked, Output field name conf_class, Output field type Text (string). The expression box holds a CASE with WHEN confidence below 30 THEN 'l', WHEN confidence below 80 THEN 'n', ELSE 'h', END. Feature: Aqua; Preview: 'n'."}
+
+`CASE` tests its `WHEN` lines in order and stops at the first one that is true, so the second line does not need to
+say `"confidence" >= 30`.
+
+| Sensor | Low | Nominal | High |
+|---|---|---|---|
+| VIIRS (S-NPP) | 3,890 (4.2%) | 84,206 (91.8%) | 3,650 (4.0%) |
+| VIIRS (NOAA-20) | 3,186 (3.5%) | 84,089 (92.8%) | 3,355 (3.7%) |
+| MODIS | 1,589 (8.2%) | 10,358 (53.7%) | 7,348 (38.1%) |
+
+Ledger L25. The classes have the same names but do not mean the same thing. For VIIRS, nominal means a clear
+temperature anomaly and high means a saturated pixel, one too hot for the sensor to measure; low is given only by day,
+where sun glint can mimic a fire (ledger L17). In the files of this tutorial no VIIRS night detection is low
+(ledger L26). For MODIS the number comes from a different set of tests in a different algorithm (ledger L17), and
+its classes split the detections quite differently, as the table shows.
+
+So do not filter VIIRS and MODIS with one rule such as "high only". Chapter 2 kept every class, and this tutorial
+keeps doing so unless a chapter says which sensor it filters and why.
+
+## 4. Day, night, and the hour of the pass
+
+The field `daynight` holds `D` or `N` (ledger L17). Count them with a filter such as
+`"kabupaten" IS NOT NULL AND "daynight" = 'N'`:
+
+| Sensor | Day | Night |
+|---|---|---|
+| VIIRS (S-NPP) | 43,961 | 47,785 |
+| VIIRS (NOAA-20) | 41,356 | 49,274 |
+| MODIS | 10,226 | 9,069 |
+
+More than half of the VIIRS detections in the province came at night (ledger L25). Night passes are not the weaker
+half: the low class, given where sun glint can mimic a fire, does not occur at night at all (section 3).
+
+When was "night"? `acq_time` is the time of the pass in UTC (ledger L26), written as a number: `1732` is 17:32 UTC.
+Chapter 2 saw that **Detect field types** turned it into an integer, so `0552` became `552`. Every VIIRS detection in
+the province falls in one of two windows of three hours: 04:00 to 06:59 UTC and 16:00 to 18:59 UTC (ledger L25).
+Suomi NPP crosses the equator at about 13:30 and 01:30 local solar time, NOAA-20 about 50 minutes earlier (ledger L16).
+
+## 5. From UTC to WIB
+
+Kalimantan Tengah keeps Waktu Indonesia Barat, UTC + 7 hours (ledger L19). The night pass at 17:32 UTC on 12 September
+was at 00:32 WIB on **13** September. Every night detection before 17:00 UTC falls on the same date in both, every
+one after on the next date in WIB. For S-NPP that is 46,760 of 47,785 night detections whose date in Palangka Raya is
+not the date in the file (ledger L25). A count per day by `acq_date` puts nearly every night on the wrong day.
+
+Chapter 1 stored the offset as the project variable `@utc_offset_h`. Here it is put to use, in three fields made with
+the Field Calculator on each of the three layers.
+
+**The instant, in UTC.** **Create a new field**, name `t_utc`, type **Date & Time**, expression:
+
+```
+to_datetime(format_date("acq_date", 'yyyy-MM-dd') || 'T'
+  || left(lpad(to_string("acq_time"), 4, '0'), 2) || ':'
+  || right(lpad(to_string("acq_time"), 4, '0'), 2) || ':00Z')
+```
+
+![The UTC instant of a pass, built as ISO 8601 text.](images/03-utc.png){fig-alt="The Field Calculator on hotspots_snpp. Create a new field is ticked, Output field name t_utc, Output field type Date & Time. The expression box holds the to_datetime expression of the text, over four lines, ending in ':00Z'. Preview: datetime 2019-03-24 17:56:00 (UTC)."}
+
+Read it from the inside out. `lpad(to_string("acq_time"), 4, '0')` gives back the leading zero, `552` becoming
+`0552`. `left(…, 2)` and `right(…, 2)` split it into hours and minutes. The pieces are joined into text in ISO 8601
+form, `2019-03-24T17:56:00Z`, where the final `Z` means UTC. The preview shows it: `2019-03-24 17:56:00 (UTC)`.
+
+**The date and hour in WIB.** Two more fields, `date_wib` of type **Date** and `hour_wib` of type **Integer (32
+bit)**:
+
+```
+to_date("t_utc" + make_interval(hours:=@utc_offset_h))
+```
+
+```
+hour("t_utc" + make_interval(hours:=@utc_offset_h))
+```
+
+![A night pass of 12 September in UTC, on 13 September in WIB.](images/03-wib.png){fig-alt="The attribute table of hotspots_snpp showing the columns acq_date, acq_time, daynight, t_utc, date_wib, hour_wib and t_naive. Every row shown reads acq_date 9/12/19, acq_time 1732, daynight N, t_utc 9/12/19 17:32:00 (UTC), date_wib 9/13/19, hour_wib 0, and t_naive 9/12/19 17:32:00 (UTC)."}
+
+Save the edits. The night pass of 12 September at 17:32 UTC now reads `date_wib` 2019-09-13 and `hour_wib` 0.
+
+**Why not simply store the WIB time?** The tempting expression is shorter: make a datetime from the text
+`'2019-03-24 1756'` and add 7 hours, giving 00:56 on the 25th. The picture above has it as `t_naive`, on the rows
+of 12 September: made as 00:32 WIB on the 13th, it shows 2019-09-12 17:32 (UTC).
+
+Text without a `Z` has no time zone, and QGIS takes it to be the time of the computer it runs on. When the field is
+saved, the GeoPackage driver stores every datetime in UTC, so it converts from the computer's zone. The same
+expression on the same row was tested with the computer set to four zones (ledger L25):
+
+| Computer's time zone | `t_naive` stored as | `hour("t_naive")` read back | `t_utc` stored as | `date_wib`, `hour_wib` |
+|---|---|---|---|---|
+| UTC + 7 (WIB) | 17:56Z on the 24th | 17 | 17:56Z | 2019-03-25, 0 |
+| UTC | 00:56Z on the 25th | 0 | 17:56Z | 2019-03-25, 0 |
+| UTC + 1 | 23:56Z on the 24th | 23 | 17:56Z | 2019-03-25, 0 |
+| UTC + 9 | 15:56Z on the 24th | 15 | 17:56Z | 2019-03-25, 0 |
+
+`t_naive` is a different instant on each computer, and on none of them, read back, does it give the hour in WIB. A
+colleague whose computer is set to another zone, who opens your GeoPackage and counts fires per hour from it gets other numbers than you, with no
+error to warn either of you. `t_utc` is stored the same everywhere, and `date_wib` and `hour_wib` are a plain date and a
+plain number, which have no zone to convert.
+
+The rule this tutorial keeps from here on: **store instants in UTC, with the `Z`; store local dates and hours as a
+Date and an Integer.**
+
+**What changes.** By `date_wib`, the busiest day of S-NPP in the province is 14 September with 6,505 detections; by
+`acq_date` it was 13 September with 6,346 (ledger L24, L25). Of the 269 days with a detection, 224 have a different
+count by WIB date than by UTC date. The season share barely moves: 91,256 of 91,746 detections fall between
+`@season_start` and `@season_end` by WIB date, 99.5% as before. Totals over months survive the time zone; counts per day
+and per hour do not.
+
+## 6. The same fire, seen twice
+
+S-NPP and NOAA-20 fly the same orbit about 50 minutes apart (ledger L16). A fire burning at 13:00 WIB is likely to be
+seen by both, and a hotspot of one with a hotspot of the other close by, in the same pass, is evidence that the fire
+is real.
+
+**Processing Toolbox > Vector general > Join attributes by nearest**:
+
+- **Input layer**: `hotspots_snpp`;
+- **Input layer 2**: `hotspots_noaa20`;
+- **Layer 2 fields to copy**: `date_wib` and `daynight`;
+- **Joined field prefix**: `n20_`;
+- **Maximum nearest neighbors**: 1;
+- **Maximum distance**: 375 meters, one VIIRS pixel at nadir.
+
+![Join attributes by nearest, S-NPP to NOAA-20 within 375 m.](images/03-nearest.png){fig-alt="The dialog of Join attributes by nearest. Input layer hotspots_snpp [EPSG:9489]; Input layer 2 hotspots_noaa20 [EPSG:9489]; Layer 2 fields to copy date_wib,daynight; Discard records which could not be joined not ticked; Joined field prefix n20_; Maximum nearest neighbors 1; Maximum distance 375.000000 meters; Joined layer [Create temporary layer]. On the right, the help, which says that if multiple features are found with identical distances these will all be returned."}
+
+The output has every S-NPP detection with the fields of its nearest NOAA-20 detection, and a field `distance`. It has
+180,859 rows, nine more than its input: as the help of the dialog says, where several features lie at exactly the
+same distance, all of them are returned.
+Filter it:
+
+```
+"kabupaten" IS NOT NULL AND "n20_date_wib" = "date_wib" AND "n20_daynight" = "daynight"
+```
+
+14,863 rows, 16.2% of the province's S-NPP detections (ledger L25). That looks as if the two satellites rarely agree.
+They do agree; the question was put badly. The nearest NOAA-20 detection within 375 m is searched among all 177,103
+detections of the year, and where a peat fire burned for weeks, the nearest one is usually from another day. The tool
+finds it, it fails the filter, and the match from the same pass a little further away is never looked at.
+
+Ask the question in the other order: first the same date and pass, then the nearest. A virtual layer can (**Layer > Add
+Layer > Add/Edit Virtual Layer…**, with `hotspots_snpp` and `hotspots_noaa20` as embedded layers):
+
+```sql
+SELECT count(DISTINCT a.fid) AS n
+FROM hotspots_snpp AS a
+JOIN hotspots_noaa20 AS b
+  ON b._search_frame_ = ST_Expand(a.geometry, 375)
+ AND a.date_wib = b.date_wib
+ AND a.daynight = b.daynight
+ AND ST_Distance(a.geometry, b.geometry) <= 375
+WHERE a.kabupaten IS NOT NULL
+```
+
+`ST_Expand(a.geometry, 375)` is a square of 750 m around each S-NPP point; `_search_frame_` makes the spatial index of
+`hotspots_noaa20` return only the points inside it, as in Chapter 2. The answer is 51,581, or 56.2% (ledger L25). It
+takes a few minutes; this is a question about 180,000 × 177,000 pairs, cut down by the index.
+
+| Pair | Within | Share with a partner, same WIB date and pass |
+|---|---|---|
+| S-NPP with a NOAA-20 detection | 375 m | 56.2% |
+| S-NPP with a NOAA-20 detection | 750 m | 69.1% |
+| MODIS with an S-NPP detection | 1,000 m | 70.0% |
+
+Ledger L25. Doubling the distance to two pixels finds partners for 69.1%: the pixels of two passes do not fall on the
+same grid, so a fire near the edge of a pixel in one pass can sit in the next pixel in the other. Some fires are seen only
+once because they started or went out in the 50 minutes between passes, or because smoke or cloud covered them for one
+of the two (ledger L16).
+
+None of this removes a detection. The pairs say how far two sensors that should agree actually agree, which is the
+measure Chapter 5 needs when it groups detections into fire events.
+
+## 7. Check: detections per day, two ways
+
+**Processing Toolbox > Vector analysis > Statistics by categories**, with **Input layer** `hotspots_snpp`
+filtered to `"kabupaten" IS NOT NULL`, **Field to calculate statistics on** left empty and **Field(s) with categories**
+`date_wib`. The output table has one row per day and a column `count`.
+
+Then the same in SQL, as a virtual layer:
+
+```sql
+SELECT date_wib, count(*) AS n
+FROM hotspots_snpp
+WHERE kabupaten IS NOT NULL
+GROUP BY date_wib
+ORDER BY n DESC
+```
+
+![Detections per WIB day, by SQL.](images/03-days.png){fig-alt="The attribute table of virtual_layer with the columns date_wib and n, sorted from the largest: 2019-09-14 6505, 2019-09-13 6089, 2019-09-12 4587, 2019-09-19 3789, 2019-09-18 3288, 2019-09-23 3097, 2019-09-11 3086 and 2019-09-24 2947."}
+
+| Route | Days | Sum | Busiest day |
+|---|---|---|---|
+| Statistics by categories | 269 | 91,746 | 2019-09-14, 6,505 |
+| Virtual layer | 269 | 91,746 | 2019-09-14, 6,505 |
+
+The two agree day by day, and their sum is the count of Chapter 2 (ledger L25). With one more line, `UNION ALL`, the
+virtual layer gives the three sensors at once:
+
+```sql
+SELECT 'snpp' AS sensor, count(*) AS n FROM hotspots_snpp WHERE kabupaten IS NOT NULL
+UNION ALL
+SELECT 'noaa20', count(*) FROM hotspots_noaa20 WHERE kabupaten IS NOT NULL
+UNION ALL
+SELECT 'modis', count(*) FROM hotspots_modis WHERE kabupaten IS NOT NULL
+```
+
+91,746, 90,630 and 19,295: the table of section 1.
+
+## Checkpoint
+
+You are ready for Chapter 4 when all of these are true:
+
+1. `kalteng.gpkg` holds `hotspots_snpp`, `hotspots_noaa20` and `hotspots_modis`, all in EPSG:9489, with 91,746,
+   90,630 and 19,295 points where `kabupaten` is not NULL.
+2. All three have `t_utc` (Date & Time), `date_wib` (Date) and `hour_wib` (Integer).
+3. A night detection with `acq_time` after 1700 has a `date_wib` one day after its `acq_date`, and a day detection
+   has the same date in both.
+4. `hotspots_modis` has `conf_class`, with 1,589 `l`, 10,358 `n` and 7,348 `h` in the province.
+5. The count per WIB day by Statistics by categories and by the virtual layer agree, with 6,505 on 14 September.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `t_utc` is NULL | the text is not valid ISO 8601, often a time of three digits | keep the `lpad(…, 4, '0')` |
+| `t_utc` shows 7 hours off | the `Z` at the end is missing | end the text with `':00Z'` |
+| `date_wib` equals `acq_date` for night passes | `@utc_offset_h` is missing, so the interval is NULL or 0 | **Project > Properties > Variables** |
+| The squares of section 2 are tiny dots | **Size** is in millimetres | **Map Units** |
+| Join attributes by nearest finds few pairs | it looks for the nearest of the whole year, not of the same pass | the virtual layer of section 6 |
+| The virtual layer of section 6 runs for very long | the `_search_frame_` line is missing | copy the query as written |
+
+## What comes next
+
+Every detection now has a date and an hour in WIB that mean the same on every computer. Chapter 4 puts them to work:
+it drives the map with the temporal controller through the season, day by day in WIB, exports the season as an
+animation, and turns the points into density with the heatmap renderer.

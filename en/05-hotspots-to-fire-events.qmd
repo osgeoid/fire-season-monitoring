@@ -1,0 +1,209 @@
+---
+title: "Chapter 5: From hotspots to fire events"
+glance:
+  build: "a layer `viirs_events` in `kalteng.gpkg`: the 181,386 VIIRS detections of the season in the province, each with the fire event it belongs to, or marked as noise"
+  needs: "the project of Chapter 4"
+  time: "about 60 minutes"
+  level: "advanced"
+---
+
+# Chapter 5: From hotspots to fire events
+
+How many fires burned in Kalimantan Tengah in 2019? Not 91,746: that is how many times one satellite saw heat in a
+pixel (ledger L24). One peat fire that smoulders for a month is seen twice a day by each satellite, in dozens of
+pixels each time, and gives thousands of detections. To count fires, the detections that belong together have to be
+grouped first.
+
+This chapter groups them with two clustering algorithms of QGIS: DBSCAN, which looks only at distance, and ST-DBSCAN,
+which also looks at time. Both need a distance, and ST-DBSCAN also a time window. The chapter chooses them by
+measuring the data, not by guessing, and checks that no detection is lost or counted twice.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- merge the detections of two satellites into one layer;
+- explain how DBSCAN decides what is a cluster and what is noise;
+- choose the distance of a clustering from the distance between neighbouring pixels;
+- choose a time window from how soon the same place is seen burning again;
+- say why clustering in space alone joins fires that burned months apart;
+- check a clustering: every point in one cluster or in noise, and a limiting case that must give a known answer.
+
+## 1. One layer of VIIRS detections
+
+Chapter 3 showed that S-NPP and NOAA-20 see the same fires in pixels of the same size, about 50 minutes apart. For
+grouping detections into fires, the two are one instrument: a fire seen by both is one fire seen more often. MODIS,
+with pixels six or seven times larger, stays out (ledger L25).
+
+**Processing Toolbox > Vector general > Merge vector layers**: **Input layers** `hotspots_snpp` and
+`hotspots_noaa20`, **Destination CRS** EPSG:9489, and keep **Merged** as a temporary layer. It has 357,953 points,
+180,850 + 177,103, and two new fields, `layer` and `path`, which say where each point came from (ledger L28).
+
+**Do not save the merge straight into the GeoPackage.** Both inputs carry a field `fid`, numbered from 1 in each, and
+the merge keeps it: only 180,850 of its 357,953 values are distinct. A GeoPackage needs `fid` to be unique. On the
+author's computer, Merge saved straight into `kalteng.gpkg` from the QGIS window gave a layer of 180,850 points, the
+NOAA-20 detections gone, with no error message; saving the temporary layer with **Export > Save Features As…** fails
+on the duplicate keys (ledger L28). So drop the field first: **Processing Toolbox > Vector table > Drop field(s)** on
+`Merged`, **Fields to drop** `fid`, and save **Remaining fields** into `kalteng.gpkg` as `viirs`. The GeoPackage
+numbers the points afresh. Check the count: 357,953.
+
+Then keep the season and the province. **Processing Toolbox > Vector selection > Extract by expression** on
+`viirs`, with the expression of Chapter 2:
+
+```
+"kabupaten" IS NOT NULL
+AND "date_wib" >= to_date(@season_start)
+AND "date_wib" <= to_date(@season_end)
+```
+
+Save it into `kalteng.gpkg` as `viirs_season`: 181,386 points, 91,256 from S-NPP and 90,130 from NOAA-20
+(ledger L28). This time the filter uses `date_wib`, the date in Palangka Raya, not the UTC date of the file.
+
+## 2. DBSCAN: clusters in space
+
+DBSCAN, short for density-based spatial clustering of applications with noise, needs two numbers: a **distance** and
+a **minimum cluster size**. A point with at least that many points within that distance, itself included, is a core
+point. Core points within the distance of each other belong to one cluster, and so do the points near a core point
+that are not core points themselves, the border points. Everything else is **noise**. A cluster can be any shape and
+any size; it grows for as long as there are core points to carry it on.
+
+**Which distance?** Two detections of one fire in one pass lie in neighbouring pixels. How far apart is that? For
+each detection, measure the distance to the nearest other detection of the same satellite and the same pass:
+
+| | Distance |
+|---|---|
+| median | 392 m |
+| 90th percentile | 618 m |
+| 95th percentile | 871 m |
+| share within 750 m | 93.4% |
+
+Ledger L28, for the 166,386 detections that had a neighbour of the same pass within 2 km. The median is close to one
+VIIRS pixel at nadir, 375 m (ledger L26), and 750 m, two pixels, takes in 93.4% of the neighbours. The distance of
+this chapter is **750 m**. The minimum cluster size stays at the default, **5**: a fire has to be seen in at least
+five pixel-passes to count as an event.
+
+![The dialog of DBSCAN clustering.](images/05-dbscan.png){fig-alt="The DBSCAN clustering dialog. Input layer viirs_season [EPSG:9489], Minimum cluster size 5, Maximum distance between clustered points 750.000000 meters, Advanced Parameters collapsed, and the output Clusters as a temporary layer. The help panel says the algorithm needs a minimum cluster size, minPts, and a maximum distance, eps."}
+
+**Processing Toolbox > Vector analysis > DBSCAN clustering**: **Input layer** `viirs_season`, **Minimum cluster
+size** 5, **Maximum distance between clustered points** 750 meters, and under **Advanced Parameters** leave **Treat
+border points as noise (DBSCAN\*)** unticked and the field names as given (`CLUSTER_ID`, `CLUSTER_SIZE`). It takes a
+few seconds:
+
+| | DBSCAN, 750 m, 5 |
+|---|---|
+| clusters | 1,384 |
+| detections in a cluster | 173,184 |
+| noise | 8,202 |
+| largest cluster | 22,416 detections |
+
+Ledger L28. The largest cluster holds one detection in eight. Colour the clusters to see why: in **Symbology**,
+**Simple Marker**, and next to **Fill color** choose **Edit…** under the data-defined override and enter
+
+```
+color_hsl(("CLUSTER_ID" * 47) % 360, 70, 45)
+```
+
+which gives each cluster its own hue without a legend entry per cluster.
+
+![DBSCAN: one cluster covers a whole peat area for the whole season.](images/05-dbscan-map.png){fig-alt="A view about 50 by 40 km in Pulang Pisau with the DBSCAN clusters, each in its own colour and noise as small grey dots. One yellow-green cluster fills most of the view, a broad ring of tightly packed points with a gap in its middle; around it lie small clusters in red, blue, purple and orange, and a large blue one at the top right."}
+
+The largest cluster, 22,416 detections in Pulang Pisau, runs from 5 July to 30 November by WIB date, with detections
+on 119 days (ledger L28). A peat landscape that burned in August, again in September and again in October is one dense
+patch of detections on the map, and DBSCAN, which does not know when a point was seen, joins it into one cluster. Space alone cannot tell
+three fires in one place from one fire that lasted three months.
+
+## 3. ST-DBSCAN: clusters in space and time
+
+ST-DBSCAN, spatio-temporal DBSCAN, adds a second distance, in time: two points are neighbours only if they are within
+750 m **and** within the time window of each other. It needs a field of type date and time; `t_utc` is one, and as a
+true instant it gives the right gap between any two passes (Chapter 3).
+
+**Which time window?** For each detection, look for the next detection within 750 m on a later pass, and measure how
+long after it came:
+
+| Next detection within 750 m comes within | Share of all detections |
+|---|---|
+| 1 hour | 37.9% |
+| 13 hours | 67.2% |
+| 25 hours | 79.4% |
+| 49 hours | 82.5% |
+| 73 hours | 83.9% |
+| 7 days | 86.4% |
+| never in the season | 9.3% |
+
+Ledger L28. The shares climb steeply to a day and then flatten. Within an hour is mostly the other satellite of the
+same pass; within 13 hours the next pass of the day or night; within 25 hours the same pass a day later. After that,
+each extra day adds little. A window of **48 hours** keeps a fire together when one day of passes missed it, under
+cloud or smoke (ledger L16), and adds 3.1 points over 24 hours; beyond that, a window mostly joins separate fires.
+
+![The dialog of ST-DBSCAN clustering, with a time window of 48 hours.](images/05-stdbscan.png){fig-alt="The ST-DBSCAN clustering dialog. Input layer viirs_season [EPSG:9489], Date/time field t_utc, Minimum cluster size 5, Maximum distance between clustered points 750.000000 meters, Maximum time duration between clustered points 48.000000 hours, Advanced Parameters collapsed, and the output Clusters as a temporary layer. The help panel lists references for DBSCAN and ST-DBSCAN."}
+
+**Processing Toolbox > Vector analysis > ST-DBSCAN clustering**: **Input layer** `viirs_season`, **Date/time
+field** `t_utc`, **Minimum cluster size** 5, **Maximum distance between clustered points** 750 meters, **Maximum time
+duration between clustered points** 48 hours. Save **Clusters** into `kalteng.gpkg` as `viirs_events`.
+
+| Time window | Events | In an event | Noise | Largest | Median length |
+|---|---|---|---|---|---|
+| 12 hours | 4,626 | 145,490 | 35,896 | 3,843 | 0.5 days |
+| 24 hours | 3,506 | 155,934 | 25,452 | 6,997 | 1.0 days |
+| **48 hours** | **3,003** | **160,244** | **21,142** | **7,439** | **1.6 days** |
+| 72 hours | 2,688 | 163,047 | 18,339 | 7,661 | 2.0 days |
+
+Ledger L28. The length of an event is the time from its first detection to its last. Every window gives a different
+count of fires, and none is "the" number: the count depends on what you call one fire. What this chapter can say is
+why it chose 48 hours, and that its choice comes from the data.
+
+![ST-DBSCAN: the same place, now several events.](images/05-stdbscan-map.png){fig-alt="The same view with the events of viirs_events. The ring that was one cluster is now split into many events in different colours: an ochre band across the north-west, green over the east, dark blue and red patches along the south, teal and purple pieces in the west, often overlapping where the same place burned at different times."}
+
+**One trap for later.** The dialog takes the time window in the unit shown next to it, hours by default. A script that
+runs the algorithm with `processing.run` gives the number in milliseconds, so 48 hours is `172800000` (ledger L29).
+Chapter 13 runs it from Python and comes back to this.
+
+## 4. Check: nothing lost, nothing doubled, and a known limit
+
+**Every detection in one event or in noise.** Open the Field Calculator on `viirs_events` and preview these, one at a
+time:
+
+| Expression | Preview |
+|---|---|
+| `count("CLUSTER_ID")` | 160,244 |
+| `count_missing("CLUSTER_ID")` | 21,142 |
+| `count_distinct("CLUSTER_ID")` | 3,003 |
+| `maximum("CLUSTER_SIZE")` | 7,439 |
+
+![The check: detections in an event plus noise give the whole layer.](images/05-check.png){fig-alt="The Field Calculator on viirs_events with the expression count_distinct("CLUSTER_ID") and Preview: 3003. Create a new field is ticked, Output field name is empty, and the OK button is greyed out."}
+
+`count` counts the detections that have an event, `count_missing` those that do not (ledger L28). Together:
+160,244 + 21,142 = 181,386, every point of `viirs_season`. A point has one `CLUSTER_ID` or none, so none can be in two
+events.
+
+**A time window longer than the season gives DBSCAN back.** Run ST-DBSCAN once more on `viirs_season` with the same
+distance and size and a window of 10,000 hours, more than a year. Every pair of points is then close enough in time,
+and only distance is left: the result must be DBSCAN's. It is: 1,384 clusters, 8,202 noise, largest 22,416, and the
+same detections in each cluster (ledger L28). A check like this one, a limit where the answer is known, tells you the
+algorithm does what you think it does before you trust it where the answer is not known.
+
+## Checkpoint
+
+You are ready for Chapter 6 when all of these are true:
+
+1. `kalteng.gpkg` holds `viirs` (357,953 points), `viirs_season` (181,386) and `viirs_events` (181,386).
+2. In `viirs_events`, `count_distinct("CLUSTER_ID")` is 3,003 and `count_missing("CLUSTER_ID")` 21,142.
+3. DBSCAN with 750 m and 5 gives 1,384 clusters, and ST-DBSCAN with 10,000 hours gives the same.
+4. You can say in one sentence why the time window is 48 hours.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `viirs` has 180,850 points, not 357,953 | Merge saved straight into the GeoPackage, NOAA-20 lost on duplicate `fid` | temporary merge, **Drop field(s)** `fid`, then save |
+| Saving the merge fails with "UNIQUE constraint failed" | the same duplicate `fid` | **Drop field(s)** `fid` first |
+| `viirs_season` has about 182,000 points but some outside the season | filtered on `acq_date` | filter on `date_wib` |
+| ST-DBSCAN does not list `t_utc` as date/time field | the field was made as text | Chapter 3, section 5: type **Date & Time** |
+| ST-DBSCAN gives the same result as DBSCAN | the time window is far too long, or its unit is days or years | 48 **hours** |
+| Almost everything is noise | the distance was entered in degrees, or the layer is in EPSG:4326 | EPSG:9489, 750 meters |
+| Clusters all have one colour | the data-defined colour is set on the outline, not the fill | **Fill color** |
+
+## What comes next
+
+Each event is now a set of detections with a number. Chapter 6 turns each set into one row: when the event started
+and ended, how long it lasted, the outline of its detections and how fast that outline grew, and builds the same
+table a second way.

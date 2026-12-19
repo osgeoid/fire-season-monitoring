@@ -4,7 +4,7 @@ Build the "At a glance" box of a chapter from its front matter, in the page's la
   glance:
     build: "a map of ..."           -> You will build / Yang akan Anda bangun
     needs: "Chapter 1 completed"    -> You need / Yang Anda perlukan
-    time: "about 2 minutes"         -> Time to run / Waktu eksekusi
+    time: "about 2 minutes"         -> Time to run / Waktu
     level: "beginner"               -> Level / Tingkat
 
 Any of the four can be left out or left empty. The box goes right after the chapter's first heading.
@@ -12,7 +12,7 @@ Any of the four can be left out or left empty. The box goes right after the chap
 
 local LABELS = {
   en = {title = "At a glance", build = "You will build", needs = "You need", time = "Time to run", level = "Level"},
-  id = {title = "Sekilas", build = "Yang akan Anda bangun", needs = "Yang Anda perlukan", time = "Waktu eksekusi", level = "Tingkat"},
+  id = {title = "Sekilas", build = "Yang akan Anda bangun", needs = "Yang Anda perlukan", time = "Waktu", level = "Tingkat"},
 }
 local ORDER = {"build", "needs", "time", "level"}
 

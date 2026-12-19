@@ -1,0 +1,8 @@
+remote S2A_49MHS_20190725 B8A: valid True 5490 x 5490
+remote S2A_49MHT_20190725 B8A: valid True 5490 x 5490
+raster calculator 'Raster Calculator': labels ['Columns', 'Rows', 'Output format', 'South', 'North', 'East', 'West', 'Calculate from', 'Output CRS', 'Output layer', 'Expression valid']; combos ['GeoTIFF', 'EPSG:32749 - WGS 84 / UTM zone 49S']; text edits 1
+project CRS EPSG:9489
+dnbr map extent 689321,9585000 : 1020679,9805000
+scars layer valid True, 10969 polygons with DN 1
+09-vrt-dialog: labels ['Virtual', 'GDAL/OGR console call', 'Input layers', 'Resolution']; spin boxes []; combos ['Average']; lines ['2 inputs selected']; checks [('Open output file after running algorithm', True), ('Place each input file into a separate band', False), ('Allow projection difference', False)]
+09-overviews-dialog: labels ['GDAL/OGR console call', 'Input layer']; spin boxes []; combos ['dnbr [EPSG:32749]']; lines []; checks [('Remove all existing overviews', False)]

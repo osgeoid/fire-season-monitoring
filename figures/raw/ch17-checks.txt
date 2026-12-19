@@ -1,0 +1,6 @@
+17-hull: 'Dialog'; input 3,003 features, geometry type 0; labels ['Modified geometry', 'Input layer', 'Output geometry type', 'Geometry expression']
+event 1521: n 7, days 2, area 677,003.2 m2, bounding box 388493.45235,9883073.13299 : 389581.62334,9884179.76452
+event 2150: n 2, days 1, area 1,143.4 m2, bounding box 388531.13272,9884241.90292 : 389101.74849,9884285.72426
+detections of 1521 and 2150: 9
+17-event2150: canvas scale 1:8,012, extent 387850.39601,9882891.24430 : 390224.67967,9884467.61296
+17-model: 'Model Designer: fire_season - fire_events'; steps ST-DBSCAN clustering (native:stdbscanclustering); Detections in an event (native:extractbyexpression); One row per event (native:aggregate); A polygon for every event (native:geometrybyexpression); Outline of each event (native:convexhull)

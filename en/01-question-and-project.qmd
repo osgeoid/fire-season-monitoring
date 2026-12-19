@@ -1,0 +1,389 @@
+---
+title: "Chapter 1: The question and the project"
+glance:
+  build: "a project `kalteng.qgz` in SRGI2013 / UTM zone 49S, one GeoPackage `kalteng.gpkg` with the boundaries and the SiPongi burned-area table, and the season and time zone of the tutorial as project variables"
+  needs: "QGIS 4.4, and the files of `sample-data/`"
+  time: "about 60 minutes"
+  level: "advanced; you have done QGIS Intermediate: Health Accessibility, or you are at ease with expressions, Processing and GeoPackage"
+---
+
+# Chapter 1: The question and the project
+
+Kalimantan Tengah is a province of 153,330 km² in 14 kabupaten and kota (ledger L1), about 2.7 million people by the
+WorldPop grid (ledger L14). In 2019 it burned. SiPongi, the fire monitoring system of the Ministry of Forestry, puts
+the burned area of the province that year at 317,749 ha, 19.3% of all of Indonesia (ledger L10, L22). By the VIIRS
+sensor on the Suomi NPP satellite, the province had more fire detections that year than any other: 91,746 (ledger
+L23).
+
+This tutorial asks one question in five parts: **where and when did Kalimantan Tengah burn in the 2019 fire season,
+how much of it was on peat, where did the smoke go, and can QGIS make a daily bulletin of it without anyone at the
+window?** Each part of the tutorial takes one piece:
+
+| Part | Asks | Chapters |
+|---|---|---|
+| I. Data at scale | What did the satellites see? | 1 to 3 |
+| II. Space and time | Where and when did it burn? | 4 to 7 |
+| III. Imagery and climate | What burned, and where did the smoke go? | 8 to 11 |
+| IV. Automation | Can QGIS do it every day by itself? | 12 to 15 |
+| V. Sharing and limits | Who else can use it, and what can it not say? | 16 to 18 |
+
+Every chapter ends with a check: the same number reached by a second route, or held against a source outside the
+chapter. The checks are what make the bulletin of Part IV worth trusting.
+
+This chapter sets up the work. It says what a fire satellite sees and what it misses, reads the burned-area table of
+SiPongi to see why 2019, and chooses a coordinate system for a province that lies across two UTM zones and the
+equator. Then it starts the one GeoPackage and the one project that the whole tutorial uses.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- say what a FIRMS hotspot is, and name four reasons a fire is not detected;
+- load a text file with semicolons and Indonesian numbers, and turn its text into numbers;
+- find which UTM zones a layer touches, and how much of it lies north of the equator, with expressions;
+- compare the area of a layer in several coordinate systems, including one typed as a PROJ string, without
+  reprojecting it;
+- say why a UTM zone south can hold land north of the equator;
+- save several layers and a table into one GeoPackage, in a new coordinate system;
+- store dates and a time zone as project variables, and compute with them in an expression.
+
+**Before running** this chapter, install QGIS 4.4. This tutorial builds on
+[QGIS Intermediate: Health Accessibility](https://osgeo.id/health-accessibility/), whose Chapter 1 compares two UTM
+zones by measuring both and starts one GeoPackage. This chapter does the same for a harder case and goes faster
+through the steps you have seen there.
+
+## 1. What a fire satellite sees
+
+The fire data of this tutorial come from FIRMS, the Fire Information for Resource Management System of NASA (ledger
+L4). Two kinds of sensor feed it:
+
+| Sensor | Satellites | Pixel at nadir | Equator crossing, local time |
+|---|---|---|---|
+| VIIRS, 375 m fire product | Suomi NPP; NOAA-20 | about 375 m | Suomi NPP about 13:30 and 01:30; NOAA-20 about 50 minutes earlier |
+| MODIS | Aqua; Terra | about 1 km | Aqua about 13:30 and 01:30; Terra about 10:30 |
+
+Sources: ledger L16. Each satellite passes over a place about twice a day, once in daylight and once at night. The
+pixel is smallest straight below the satellite and grows toward the edge of the swath; the fields `scan` and `track`
+give its real size (ledger L5, L16).
+
+**A hotspot is a pixel, not a fire.** In the words of FIRMS, each detection "represents the center of a pixel flagged
+as containing one or more fires or other thermal anomalies", and FIRMS cannot tell the exact place or size of the
+fire (ledger L16). One small fire can light a whole 375 m pixel; one large fire lights many pixels at once.
+
+**A fire can be missed.** FIRMS names the reasons (ledger L16):
+
+- it started and ended between two passes;
+- clouds hid it;
+- heavy smoke hid it, which matters in a season of smoke;
+- tree canopy hid it, as with a fire that smoulders below the forest, or in peat below the surface.
+
+MODIS routinely detects fires of about 1,000 m²; smaller ones only under very good conditions (ledger L16). FIRMS
+gives no such figure for VIIRS.
+
+So this tutorial counts **detections**, never fires, and never burned area. Burned area needs other data: SiPongi's
+figures are read from Landsat images with hotspots and checks on the ground (ledger L11), and Chapter 9 maps burn
+scars from Sentinel-2. Chapter 18 sets the counts against both.
+
+Two changes since 2019 matter for Part IV. VIIRS on Suomi NPP stopped on 2 November 2026, and Terra stopped observing
+on 1 December 2026 (ledger L6). The season of this tutorial has all four satellites; the daily job of Chapter 14 runs
+with the ones still flying.
+
+## 2. A folder and a project
+
+1. Make a folder `kalteng`, and inside it a folder `data`.
+2. Copy every file of `sample-data/` that does not end in `.py` into `kalteng/data`.
+3. Start QGIS and choose **Project > New**.
+4. Choose **Project > Save As…**, go to the folder `kalteng`, and save the project as `kalteng.qgz`.
+
+| File | Holds | First used |
+|---|---|---|
+| `kalteng_boundaries.gpkg` | desa, kecamatan and kabupaten of Kalimantan Tengah, and the 12 provinces around it, from Badan Informasi Geospasial (ledger L1) | here |
+| `sipongi_luas_kebakaran.csv` | burned area per province and year, 2015 to 2025, from SiPongi (ledger L10) | here |
+| `firms_viirs_snpp_2019.csv`, `firms_viirs_noaa20_2019.csv`, `firms_modis_2019.csv` | every FIRMS detection of 2019 in a box around the province, one file per sensor (ledger L3) | Chapters 2 and 3 |
+| `kalteng_peat_cifor.tif` | peat or not peat, in cells of about 124 m, from CIFOR (ledger L7) | Chapter 7 |
+| `kalteng_population_2019.tif`, `kalteng_landcover_2020.tif` | people and land cover, on one grid of about 90 m (ledger L14) | Chapters 7 and 11 |
+| `kalteng_era5_wind_2019.nc`, `kalteng_era5_rain_2019.nc` | wind every 6 hours and daily rain, July to November 2019, from ERA5 (ledger L12) | Chapter 10 |
+
+The terms of every file are in `LICENSE-CONTENT.md`. The boundaries of BIG may be used for non-commercial purposes
+only (ledger L2).
+
+## 3. Why 2019: the SiPongi table
+
+`sipongi_luas_kebakaran.csv` is written the Indonesian way: fields are separated by semicolons, the thousands by a
+dot and the decimals by a comma, as in `9.158,45`. Open it in a text editor to see.
+
+1. Choose **Layer > Add Layer > Add Delimited Text Layer…**.
+2. **File name**: `kalteng/data/sipongi_luas_kebakaran.csv`.
+3. **File Format**: **Custom delimiters**, and tick **Semicolon** only.
+4. **Record and Fields Options**: tick **First record has field names** and **Detect field types**.
+5. **Geometry Definition**: **No geometry (attribute only table)**.
+6. Click **Add**, and **Close**.
+
+Open the attribute table: 418 rows, one per province and year (ledger L10). `tahun` is right-aligned, a number;
+`luas_ha` is left-aligned, text. The option **Decimal separator is comma** in the same dialog does not help here:
+with it ticked, `luas_ha` is still text, because of the dots between the thousands (ledger L22).
+
+Text cannot be added up, and `to_real` does not read the Indonesian form: `to_real('913,27')` fails with "Cannot
+convert '913,27' to double" (ledger L22). Remove the dots first, then turn the comma into a point. Open the field
+calculator (Ctrl+I), tick **Create virtual field**, and make a field `ha`, **Decimal number (real)**:
+
+```
+to_real(replace(replace("luas_ha", '.', ''), ',', '.'))
+```
+
+The order matters: the other way round, `9.158,45` becomes `9.158.45`, which is no number at all. A virtual field is
+the only kind a text file can take; it becomes a real field when the table is saved into the GeoPackage in section
+7. Fifteen rows have no area and give NULL, mostly provinces in years before they existed (ledger L10).
+
+![The SiPongi table with the virtual field `ha`: the same areas as text in `luas_ha`, and as numbers.](images/01-sipongi.png){fig-alt="The attribute table of sipongi_luas_kebakaran with the columns id_mendagri, provinsi, tahun, luas_ha and ha. The visible rows are Aceh from 2015 to 2025, then Sumatera Utara. id_mendagri, tahun and ha are aligned to the right; luas_ha is aligned to the left and holds 913,27, 9.158,45 and 3.865,16 in the first three rows, where ha holds 913.27, 9158.45 and 3865.16."}
+
+Now read the seasons. Select the layer, open the **Statistics** panel (**View > Panels > Statistics**), choose the
+field `ha`, and tick **Selected features only**. Then select the rows of one year at a time with **Select Features
+by Expression** (Ctrl+F3), for example `"tahun" = 2019`, and read **Sum**:
+
+| Year | Indonesia, ha | Kalimantan Tengah, ha |
+|---|---|---|
+| 2015 | 2,611,411 | 583,833 |
+| 2016 | 438,363 | 6,148 |
+| 2017 | 165,484 | 1,744 |
+| 2018 | 529,267 | 47,433 |
+| **2019** | **1,649,258** | **317,749** |
+| 2020 | 296,942 | 7,681 |
+| 2021 | 358,867 | 3,653 |
+| 2022 | 204,894 | 1,554 |
+| 2023 | 1,161,193 | 165,896 |
+| 2024 | 376,805 | 11,460 |
+| 2025 | 359,619 | 4,804 |
+
+Sums of the table over every province (ledger L22); the yearly totals equal those SiPongi gives itself (ledger L10).
+Three years stand out: 2015, 2019 and 2023. In 2019 only Sumatera Selatan burned more than Kalimantan Tengah (336,798
+ha), and the two together are 39.7% of the country (ledger L22).
+
+Why 2019 and not 2015, the larger year? The data. For 2019, FIRMS has standard, checked files of the whole year from
+three sensors, VIIRS on Suomi NPP and on NOAA-20, and MODIS (ledger L3), so Chapter 3 can set one sensor against
+another. BMKG, the weather agency, says the long dry season of 2019 was driven
+by El Niño until July 2019 followed by a positive Indian Ocean Dipole, and counts 52 forest and land fires with smoke
+disasters that year (ledger L20).
+
+Burned area is not detections: Kalimantan Tengah had 1.8 times the VIIRS detections of Sumatera Selatan in 2019 for a
+little less burned area (ledger L23). Chapter 18 comes back to this.
+
+## 4. Where the province lies
+
+In the **Browser** panel, open `kalteng/data/kalteng_boundaries.gpkg` and drag its layers `provinsi` and `kabupaten`
+into the **Layers** panel. The project takes EPSG:4326 from the first layer.
+
+![Kalimantan Tengah among its neighbours. Drawn on the picture: 114° East, the edge between UTM zones 49 and 50 (red), and the equator (blue).](images/01-kalteng.png){fig-alt="The QGIS window with the layers kabupaten, provinsi and sipongi_luas_kebakaran, the last with a table icon. The map shows the fourteen kabupaten of Kalimantan Tengah in a sand colour, among the neighbouring provinces of Kalimantan in pale grey. A red vertical line runs through the province about two thirds of the way from its western end, and a blue horizontal line crosses its northern tip, where one kabupaten reaches above it. The status bar shows EPSG:4326."}
+
+Select `kabupaten`, open the field calculator, and type into the expression box, without making a field:
+
+```
+floor((x_min($geometry) + 180) / 6) + 1
+```
+
+This is the UTM zone of the westernmost point of a feature (basic-atlas Chapter 5 explains the formula). **Feature**
+shows each kabupaten by its first field, the BPS code. With the arrows next to it, step through the kabupaten, then
+change `x_min` into `x_max`. Six kabupaten lie in zone
+49 from end to end; Barito Selatan, Barito Utara and Barito Timur lie in zone 50; Kapuas, Pulang Pisau, Gunung Mas,
+Murung Raya and Kota Palangkaraya lie across the line (ledger L21).
+
+How much lies east of 114°, and how much north of the equator? Two expressions answer, each over the whole province.
+`aggregate(@layer, 'collect', $geometry)` makes one geometry of all features, and `intersection` cuts it with a box:
+
+```
+area(intersection(aggregate(@layer, 'collect', $geometry),
+                  geom_from_wkt('POLYGON((114 -5, 117 -5, 117 2, 114 2, 114 -5))')))
+/ area(aggregate(@layer, 'collect', $geometry)) * 100
+```
+
+The preview says 36.2: per cent of the province east of 114° E. Change the box to
+`POLYGON((110 0, 117 0, 117 2, 110 2, 110 0))`, the land north of the equator: 7.3. All of it is in Murung Raya, and
+47.3% of Murung Raya lies north of the equator (ledger L21). These shares are measured on degrees, not on the
+ellipsoid, which is close enough to decide with.
+
+![The zone of the east end of Murung Raya, BPS code 6213, is 50; its west end is in zone 49.](images/01-zone.png){fig-alt="The Field Calculator on kabupaten. The expression box holds floor((x_max($geometry) + 180) / 6) + 1. Below it, Feature: 6213, and Preview: 50."}
+
+Click **Cancel**.
+
+## 5. Which coordinate system? Measure three
+
+So the province has two problems at once: a zone edge through its middle and land on both sides of the equator.
+Neither stops a UTM zone. A zone is drawn for its 6°, and it works a little beyond them, with a stretching that grows
+with the distance from its central meridian. And the S in "zone 49S" means only that 10,000,000 m is added to every
+northing, so that south of the equator northings stay positive; north of the equator they go on above 10,000,000
+without a break.
+
+The question is which zone stretches the province less, and whether a projection made for the province would do
+better. Make four virtual fields on `kabupaten`, each with the field calculator: **Create virtual field**, **Decimal
+number (real)**:
+
+| Output field name | Expression |
+|---|---|
+| `km2_ellipsoid` | `$area / 1000000` |
+| `km2_utm49s` | `area(transform($geometry, 'EPSG:4326', 'EPSG:9489')) / 1000000` |
+| `km2_utm50s` | `area(transform($geometry, 'EPSG:4326', 'EPSG:9490')) / 1000000` |
+| `km2_tm113` | `area(transform($geometry, 'EPSG:4326', 'PROJ:+proj=tmerc +lat_0=0 +lon_0=113.3 +k=0.9996 +x_0=500000 +y_0=10000000 +ellps=WGS84 +units=m +no_defs')) / 1000000` |
+
+EPSG:9489 is SRGI2013 / UTM zone 49S, and EPSG:9490 is SRGI2013 / UTM zone 50S (ledger L21). The last one is not in
+any list: it is a Transverse Mercator with the parameters of UTM but with its central meridian at 113.3° E, the middle
+of the province, written as a PROJ string. `transform` takes such a string after `PROJ:`.
+
+![Four areas for each kabupaten: on the ellipsoid, and flat in each of three projections.](images/01-areas.png){fig-alt="The attribute table of kabupaten with the columns fid, kab_bps, kab_kemendagri, kabupaten, km2_ellipsoid, km2_utm49s, km2_utm50s and km2_tm113, the areas with many decimals. Kotawaringin Barat 9475.08..., 9469.36..., 9547.21..., 9474.38...; Barito Utara 9984.80..., 10029.64..., 9987.70..., 9987.42...; Murung Raya 23575.33..., 23634.95..., 23612.12..., 23564.58...."}
+
+| Kabupaten | Ellipsoid, km² | Zone 49S | Zone 50S | TM at 113.3° E |
+|---|---|---|---|---|
+| Sukamara (far west) | 3,168.35 | −0.08% | +0.97% | +0.06% |
+| Kotawaringin Barat | 9,475.08 | −0.06% | +0.76% | −0.01% |
+| Katingan | 20,382.69 | +0.06% | +0.40% | −0.07% |
+| Kota Palangkaraya | 2,848.70 | +0.16% | +0.24% | −0.07% |
+| Murung Raya | 23,575.33 | +0.25% | +0.16% | −0.05% |
+| Barito Utara (far east) | 9,984.81 | +0.45% | +0.03% | +0.03% |
+| **Province** | **153,330.10** | **+0.14%** | **+0.36%** | **−0.04%** |
+
+Six of the 14 kabupaten, from west to east, and the whole province; the differences are from the ellipsoid. All 14
+are in ledger L21. Read the table this way:
+
+- **Zone 49S stretches the province less than zone 50S**: 0.14% against 0.36% in all, and at most 0.45% in one
+  kabupaten against 0.97%. Most of the land is west of 114°.
+- **The projection made for the province is best**, within 0.08% everywhere, but it gains only 0.1 percentage
+  points on the whole. The price is a coordinate system that no one else has: every file, every colleague and every
+  tool of Part IV would have to carry its definition.
+- **The distances of this tutorial are large next to these errors.** Chapter 5 groups hotspots at distances of the order
+  of a kilometre; 0.45% of a kilometre is 4.5 m, a hundredth of one VIIRS pixel. Lengths stretch by
+  about half as much as areas: at the east end of the province, at 115.85° E, the scale in zone 49S is 1.0032 along
+  a line and 1.0064 for an area (ledger L21).
+
+A last test, the equator. In the field calculator, preview `y_max(transform($geometry, 'EPSG:4326', 'EPSG:9489'))`
+on Murung Raya: 10,087,636 m, above ten million and positive. In zone 49N, EPSG:9479, the same
+province reaches from −391,633 to 87,636 m: its southern part gets negative northings. The areas in 49N and 49S are
+identical to the last digit; only the false northing differs (ledger L21).
+
+This tutorial uses **SRGI2013 / UTM zone 49S (EPSG:9489)**. QGIS lists its area of use as 108° to 114° E and south of
+the equator, so 36% of the province lies outside it. The area of use is advice, written for the zone as a whole; the
+table above is the measurement for this province, and it is what the choice rests on.
+
+## 6. The project in zone 49S
+
+1. Choose **Project > Properties…**, page **CRS**.
+2. In **Filter**, type `9489`, and click **SRGI2013 / UTM zone 49S**.
+3. Click **OK**.
+
+![Project Properties, page CRS: SRGI2013 / UTM zone 49S, EPSG:9489.](images/01-project-crs.png){fig-alt="The CRS page of Project Properties. The filter box holds 9489. In the list of predefined coordinate reference systems, under Projected and Universal Transverse Mercator (UTM), SRGI2013 / UTM zone 49S with the authority ID EPSG:9489 is selected. Below, its properties say Units: meters, and a small map shows the area of use of the zone as a red strip over western Kalimantan and Java; the purple box of the layers, around Kalimantan Tengah, reaches east well beyond the strip."}
+
+The small map shows what section 5 measured: the box of the layers, in purple, reaches beyond the red strip of the
+area of use. The status bar shows `EPSG:9489`. The layers are still in degrees, reprojected on the fly; the next section saves
+them in metres.
+
+## 7. One GeoPackage for the whole tutorial
+
+Every layer this tutorial makes goes into one file, `kalteng/data/kalteng.gpkg`, in EPSG:9489.
+
+**The kabupaten.** Right-click `kabupaten` and choose **Export > Save Features As…**:
+
+1. **Format**: **GeoPackage**.
+2. **File name**: `kalteng/data/kalteng.gpkg`.
+3. **Layer name**: `kabupaten`.
+4. **CRS**: **SRGI2013 / UTM zone 49S** (EPSG:9489).
+5. Under **Select fields to export and their export options**, untick the four `km2_` fields: they answered the
+   question of section 5.
+6. Keep **Add saved file to map** ticked, and click **OK**.
+
+![Save Features As: the kabupaten go into kalteng.gpkg, in SRGI2013 / UTM zone 49S.](images/01-save-as.png){fig-alt="The Save Vector Layer as dialog. Format GeoPackage; File name ending in kalteng\\data\\kalteng.gpkg; Layer name kabupaten; CRS EPSG:9489 - SRGI2013 / UTM zone 49S. Under Select fields to export and their export options, fid, kab_bps, kab_kemendagri and kabupaten are ticked, and km2_ellipsoid and km2_utm49s unticked, with the list scrolled so that the other two km2 fields are just below. Add saved file to map is ticked."}
+
+Rename the new layer `kabupaten`, and remove the one from `kalteng_boundaries.gpkg`.
+
+**The rest.** Save `provinsi` the same way, then drag `kecamatan` and `desa` from `kalteng_boundaries.gpkg` and save
+them too, each into `kalteng.gpkg` under its own name. Save the SiPongi table as `sipongi`: its virtual field `ha`
+goes into the file as a real field of decimal numbers (ledger L22). Rename each new layer to its layer name, and
+remove the layers of `kalteng_boundaries.gpkg` and the CSV file.
+
+In the **Browser** panel, open `kalteng.gpkg`: it holds `desa`, `kabupaten`, `kecamatan`, `provinsi` and `sipongi`.
+Save the project (Ctrl+S).
+
+## 8. The season and the time zone as project variables
+
+Two settings recur in every chapter: which days count as the season, and how far local time is from UTC. FIRMS gives
+the time of each detection in UTC (ledger L5); people in Palangka Raya live by Waktu Indonesia Barat, UTC plus seven
+hours, set for Kalimantan Tengah by Keputusan Presiden 41/1987 (ledger L19).
+
+1. Choose **Project > Properties…**, page **Variables**.
+2. Click **Add variable** three times, and fill in:
+
+| Variable | Value |
+|---|---|
+| `season_start` | 2019-07-01 |
+| `season_end` | 2019-11-30 |
+| `utc_offset_h` | 7 |
+
+3. Click **OK**.
+
+![Project Properties, page Variables: the season and the time zone of the tutorial.](images/01-variables.png){fig-alt="The Variables page of Project Properties. A tree with the group Global closed and the group Project open: read-only rows from layer_ids to project_vertical_crs_wkt, among them project_crs 'EPSG:9489', project_crs_description 'SRGI2013 / UTM zone 49S' and project_ellipsoid 'EPSG:7030', and at the end the three new rows season_end '2019-11-30', season_start '2019-07-01' and utc_offset_h '7'. A green plus and a minus button sit below the tree."}
+
+Why July to November? The wind and rain data of Chapter 10 cover those five months (ledger L12), and Chapter 2
+measures how many of the year's detections fall inside them. Stored as variables, the dates can be changed in one
+place when Chapter 10 reads from the rain where the dry season began and ended.
+
+The values show in quotes, even the 7: a project variable is stored as text, until an expression makes it something
+else. In the field calculator of any layer, type:
+
+```
+day(to_date(@season_end) - to_date(@season_start)) + 1
+```
+
+The preview says 153: the days of the season, both ends counted (ledger L21). `to_date` turns the text into dates,
+their difference is an interval, and `day` gives its length in days.
+
+## 9. Check: the area of the province
+
+Is the province in `kalteng.gpkg` as large as the official figure? BPS gives the area of every kabupaten and kota of
+Kalimantan Tengah, taken from the decree of the Minister of Home Affairs of 2022: 153,443.90 km² in all (ledger L18).
+
+Select `kabupaten` (the one from `kalteng.gpkg`), open the field calculator, and read the preview of each:
+
+| Expression | Measures | Preview |
+|---|---|---|
+| `sum($area) / 1000000` | on the ellipsoid | 153,330.10 |
+| `sum(area($geometry)) / 1000000` | flat, in zone 49S | 153,545.74 |
+
+![The check: the province measured flat in zone 49S, 153,546 km², within 0.07% of BPS.](images/01-check.png){fig-alt="The Field Calculator on the kabupaten of kalteng.gpkg. The expression box holds sum(area($geometry)) / 1000000; Feature: 6201; Preview: 153545.7388015144."}
+
+The ellipsoid is 0.07% below BPS, and zone 49S 0.07% above it (ledger L21). Twelve of the 14 kabupaten agree with BPS
+to within 0.06% on the ellipsoid, most to a few hundredths of a km². Two do not: Sukamara is 142.85 km² smaller in
+the BIG boundaries than in the decree, and its neighbour Lamandau 39.84 km² larger (ledger L18, L21). The boundary of
+2026 and the decree of 2022 draw Sukamara differently.
+
+This tutorial takes the BIG boundaries as its reference for where a line runs: every area and every count per
+kabupaten in the later chapters comes from them. The BPS figures serve only as the comparison of this check. For
+Sukamara and Lamandau the two differ by more than rounding, so a figure per kabupaten from this tutorial and one from
+BPS will not match there.
+
+If the second preview says about 12.46, the layer is still in degrees: that is the province in square degrees. If it
+says about 153,875, the layer is in zone 50S (ledger L21).
+
+## Checkpoint
+
+You are ready for Chapter 2 when all of these are true:
+
+1. `kalteng.qgz` opens in **EPSG:9489**.
+2. `kalteng.gpkg` holds `kabupaten` (14), `kecamatan` (136), `desa` (1,571), `provinsi` (12) and `sipongi` (418),
+   and no layer of the project comes from `kalteng_boundaries.gpkg` or the CSV file.
+3. `sipongi` has a field `ha` of decimal numbers, and the rows of 2019 add up to 1,649,258 ha.
+4. **Project > Properties > Variables** shows `season_start` 2019-07-01, `season_end` 2019-11-30 and `utc_offset_h`
+   7, and the season is 153 days long by expression.
+5. On `kabupaten`, `sum(area($geometry)) / 1000000` previews 153,545.74, within 0.07% of BPS.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The SiPongi table has one column holding whole lines | the delimiter is still the comma | **Custom delimiters**, **Semicolon** only |
+| `ha` is NULL in every row | `to_real` was given the text with its comma or with the dots still in | remove the dots first, then replace the comma, as in section 3 |
+| `ha` is 9.158 instead of 9,158.45 | the replacements were made in the other order, or only the comma was replaced | use the expression of section 3 as written |
+| The expression with `PROJ:` gives NULL | a typing error in the PROJ string | copy it whole; every parameter starts with `+` |
+| The area check previews about 12.46 | the layer is the one from `kalteng_boundaries.gpkg`, in degrees | select the `kabupaten` of `kalteng.gpkg` |
+| The area check previews about 153,875 | the layer was saved in zone 50S (EPSG:9490) | save it again in EPSG:9489 |
+| `day(...)` gives 152 | the `+ 1` is missing | both ends of the season count |
+
+## What comes next
+
+The question, the coordinate system, the file and the season are fixed. Chapter 2 loads the 182,772 VIIRS detections
+of 2019 around the province, filters them as they load, indexes them, and counts those in Kalimantan Tengah three
+ways.

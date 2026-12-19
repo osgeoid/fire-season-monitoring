@@ -1,0 +1,255 @@
+---
+title: "Chapter 13: Python in QGIS"
+glance:
+  build: "two sessions in the Python console, detections per day and ST-DBSCAN over nine settings, and the Processing script `fire_season_script.py`, which gives the fire events, the detections with peat and the events on and off peat of the model `fire_season` row for row, reports its progress and stops when asked"
+  needs: "the project of Chapter 12"
+  time: "about 120 minutes"
+  level: "advanced"
+---
+
+# Chapter 13: Python in QGIS
+
+The model of Chapter 12 is a chain of dialogs, and it does what dialogs do: one run, with the values typed in. Some
+jobs are not a chain. Running the same step with nine different settings and putting the answers in a table is a
+loop over values, and a model loops only over the features of a layer. Taking any number of satellites, now that
+one of them has stopped, needs an input that a fixed pair of model inputs does not give.
+
+QGIS runs Python. The **Python console** answers a question in a few lines, against the layers already open. A
+**Processing script** is a tool like any algorithm in the Toolbox, with inputs, outputs, a progress bar and a log,
+written as a Python class. This chapter does both, and ends where Chapter 12 ended: the script must give the model's
+numbers exactly.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- read a layer's features from the Python console and count them in plain Python;
+- run any Processing algorithm from Python with `processing.run`, inside a loop over settings;
+- write a Processing script with inputs, outputs and advanced parameters, and add it to the Toolbox;
+- report progress and messages from a script, and stop cleanly when the user cancels;
+- check a script against a model, row by row.
+
+## 1. The console
+
+**Plugins > Python Console** (Ctrl+Alt+P) opens a panel with a prompt. It runs in QGIS itself: the open project is
+`QgsProject.instance()`, and every class of the QGIS API is already imported. Take `viirs_season`, the 181,386
+detections of the season in the province (Chapter 5):
+
+```python
+layer = QgsProject.instance().mapLayersByName("viirs_season")[0]
+layer.featureCount()
+```
+
+The answer is `181386`. Now count the detections of each day, with a `Counter` from Python's standard library:
+
+```python
+from collections import Counter
+per_day = Counter(f["date_wib"].toString("yyyy-MM-dd") for f in layer.getFeatures())
+per_day.most_common(5)
+```
+
+![The Python console: the layer has 181,386 features, and the five busiest days are all in September.](images/13-console.png){fig-alt="The QGIS window with the Python Console panel open below the map. Its lines read: layer = QgsProject.instance().mapLayersByName(\"viirs_season\")[0]; layer.featureCount() with the answer 181386; from collections import Counter; per_day = Counter(f[\"date_wib\"].toString(\"yyyy-MM-dd\") for f in layer.getFeatures()); per_day.most_common(5) with the answer 2019-09-14 11910, 2019-09-13 10349, 2019-09-11 8241, 2019-09-19 6798, 2019-09-15 6603. The Layers panel lists kalteng_peat_cifor, viirs_season, hotspots_snpp, hotspots_noaa20 and kabupaten; the map shows the kabupaten."}
+
+`f["date_wib"]` is a date object, not text, so `toString` turns it into the key. The loop reads every feature once,
+in 7.5 s here (ledger L42). The season has detections on 152 of its 153 days, and the five busiest are all in
+September (ledger L42):
+
+| Day (WIB) | Detections |
+|---|---|
+| 14 September | 11,910 |
+| 13 September | 10,349 |
+| 11 September | 8,241 |
+| 19 September | 6,798 |
+| 15 September | 6,603 |
+
+**Check.** The same count for one day by an expression, in the Field Calculator's preview or the expression
+dialog of any tool:
+
+```
+aggregate('viirs_season', 'count', "fid", filter:="date_wib" = to_date('2019-09-14'))
+```
+
+It gives 11,910, as the `Counter` did (ledger L42).
+
+## 2. Nine settings in one loop
+
+Chapter 5 chose a distance of 750 m and a time window of 48 hours. How much does the count of fire events depend on
+that choice? Answering it means running ST-DBSCAN nine times, once for each pair, and a model cannot loop over
+values. In the console, `processing.run` runs any algorithm of the Toolbox by its id, with its parameters in a
+dictionary:
+
+```python
+import processing
+rows = []
+for eps in (500, 750, 1000):
+    for hours in (24, 48, 72):
+        r = processing.run("native:stdbscanclustering", {
+            "INPUT": layer, "DATETIME_FIELD": "t_utc", "MIN_SIZE": 5,
+            "EPS": eps, "EPS2": hours * 3600000, "DBSCAN*": False,
+            "FIELD_NAME": "CLUSTER_ID", "SIZE_FIELD_NAME": "CLUSTER_SIZE",
+            "OUTPUT": "memory:"})
+        rows.append((eps, hours, r["NUM_CLUSTERS"]))
+rows
+```
+
+`EPS2`, the time window, is in milliseconds: 48 hours is 172,800,000, the trap of Chapters 5 and 12 (ledgers L29, L41). The ids
+and parameter names of an algorithm are in its dialog: **Advanced > Copy as Python Command** at the bottom of any
+Processing dialog puts the call on the clipboard, filled with what the dialog holds.
+
+Each run took 13 to 15 s here, the nine about two minutes (ledger L42):
+
+| Distance | Time window | Fire events | Detections in events | Noise |
+|---|---|---|---|---|
+| 500 m | 24 h | 3,538 | 146,592 | 34,794 |
+| 500 m | 48 h | 3,071 | 152,136 | 29,250 |
+| 500 m | 72 h | 2,811 | 155,329 | 26,057 |
+| 750 m | 24 h | 3,506 | 155,934 | 25,452 |
+| **750 m** | **48 h** | **3,003** | **160,244** | **21,142** |
+| 750 m | 72 h | 2,688 | 163,047 | 18,339 |
+| 1,000 m | 24 h | 3,254 | 159,189 | 22,197 |
+| 1,000 m | 48 h | 2,780 | 163,017 | 18,369 |
+| 1,000 m | 72 h | 2,472 | 165,571 | 15,815 |
+
+The settings of Part II give its 3,003 events, which is a check of the loop itself. Across the nine, the number of
+events runs from 2,472 to 3,538, a factor of 1.43, while the share of detections that belong to an event moves
+only from 81% to 91%. The count of events depends on the settings much more than the count of detections in
+events does. A bulletin that reports "fire events" should say which settings made them.
+
+The console forgets what was typed when QGIS closes. **Show Editor** in the console's toolbar opens a pane where the
+same lines can be saved as a file and run again. For a tool that someone else runs from the Toolbox, with a dialog,
+a script is the next step.
+
+## 3. A Processing script
+
+In the Processing Toolbox, the Python button opens a menu: **Create New Script…**, **Create New Script from
+Template…**, **Open Existing Script…** and **Add Script to Toolbox…**. The template is a working algorithm that
+copies a layer; it shows the parts every script has. Rather than type the whole script, open the one of this
+chapter, `qgis/fire_season_script.py` in the tutorial's repository, with **Open Existing Script…**. It does what
+`fire_season` does.
+
+![The Processing Script Editor at `initAlgorithm`: the inputs, the three advanced parameters, the four outputs.](images/13-editor.png){fig-alt="The Processing Script Editor showing lines 49 to 98 of fire_season_script.py. initAlgorithm adds a QgsProcessingParameterMultipleLayers named VIIRS detections, one layer per satellite; a feature source Area; two date parameters Season start 2019-07-01 and Season end 2019-11-30; a raster Peat; then a list of three advanced parameters, Distance m 750, Time window 48 times 3600000 and Minimum cluster size 5, flagged FlagAdvanced, with the time window unit set to hours; and four vector destinations, Fire events, Events on peat, Events off peat and Detections with peat. Below begins processAlgorithm with QgsProcessingMultiStepFeedback(9, feedback) and the run helper that returns None if feedback.isCanceled()."}
+
+A script is one class, derived from `QgsProcessingAlgorithm`. Its parts, in order:
+
+**Names.** `name()` is `fireseason`, `displayName()` is `Fire season` and `group()` is `fire_season`. In the Toolbox
+it appears as **Scripts > fire_season > Fire season**, and its id is `script:fireseason`.
+
+**Inputs and outputs**, declared in `initAlgorithm`:
+
+| Name | Shown as | Type | Default |
+|---|---|---|---|
+| `detections` | VIIRS detections, one layer per satellite | multiple layers, points | |
+| `area` | Area | polygons | |
+| `season_start`, `season_end` | Season start, Season end | date | 2019-07-01, 2019-11-30 |
+| `peat` | Peat | raster | |
+| `distance_m` | Distance m (advanced) | number | 750 |
+| `time_window` | Time window (advanced) | duration | 48 hours |
+| `minimum_cluster_size` | Minimum cluster size (advanced) | integer | 5 |
+| `fire_events`, `events_on_peat`, `events_off_peat`, `detections_with_peat` | four outputs | vector | |
+
+The model had two inputs for two satellites. The script takes a list of layers, as many as there are. That matters
+now: NOAA's Suomi NPP satellite, the S-NPP of 2019, stopped delivering data on 2 November 2026, and NASA points its
+users to NOAA-20 and NOAA-21 (ledger L43). The same script runs on S-NPP and NOAA-20 for 2019 and on NOAA-20 and
+NOAA-21 today. The three clustering settings are flagged as advanced, so the dialog folds them away under
+**Advanced Parameters** with the values of Part II.
+
+**The work**, in `processAlgorithm`. Each step is one `processing.run`, as in the console, with three more
+arguments:
+
+```python
+def run(step, alg, params):
+    if feedback.isCanceled():
+        return None
+    steps.setCurrentStep(step)
+    return processing.run(alg, params, context=context, feedback=steps, is_child_algorithm=True)
+```
+
+`context` and `feedback` are the run's own: the steps write into its log and its progress bar, and
+`steps` is a `QgsProcessingMultiStepFeedback` that gives each of nine steps one ninth of the bar.
+`is_child_algorithm=True` keeps the steps' temporary layers inside the run instead of adding them to the project.
+
+The Conditional branch of Chapter 12 is an `if`:
+
+```python
+n = QgsProcessingUtils.mapLayerFromString(detections, context).featureCount()
+feedback.pushInfo(f"{n} detections between {start} and {end} in the area")
+if n == 0:
+    feedback.pushWarning(f"No VIIRS detections between {start} and {end} in this area")
+    return {}
+```
+
+And the Feature filter is one step with two outputs: **Extract by expression** writes the features that match
+`"peat_mean" >= 0.5` to `OUTPUT` and the others to `FAIL_OUTPUT`, here the events on peat and off peat.
+
+Saving a new script, or saving one under another name, opens the folder `processing/scripts` of your QGIS profile,
+and the Toolbox reloads its scripts after every save: a script saved there appears at once. A script kept elsewhere,
+in a project folder for instance, is added with **Add Script to Toolbox…**.
+
+![The script in the Processing Toolbox, found by searching for "fire season".](images/13-toolbox.png){fig-alt="The QGIS window with the Processing Toolbox panel on the right. Its search box holds fire season, and the tree below shows Scripts, then fire_season, then Fire season. The Python Console is open below the map."}
+
+![The dialog of the script, with Advanced Parameters opened.](images/13-dialog.png){fig-alt="The Fire season dialog. VIIRS detections, one layer per satellite: 2 inputs selected. Area: kabupaten EPSG:9489. Season start 7/1/19, Season end 11/30/19. Peat: kalteng_peat_cifor EPSG:4326. Advanced Parameters, opened: Distance m 750.000000, Time window 48.000000 hours, Minimum cluster size 5. Outputs: Fire events, Events on peat, Events off peat and Detections with peat, each Save to temporary file with Open output file after running algorithm ticked. The help panel on the right describes the algorithm. At the bottom: Advanced, Run as Batch Process, Run and Close."}
+
+## 4. Progress, messages and Cancel
+
+Run it on `hotspots_snpp` and `hotspots_noaa20` (both in the list), `kabupaten`, 1 July to 30 November and the peat
+map. The progress bar moves step by step; in this run it was updated 1,308 times (ledger L42). The **Log** tab shows
+the script's own lines among those of its steps:
+
+```
+181386 detections between 2019-07-01 and 2019-11-30 in the area
+3003 fire events
+```
+
+One step also writes a warning: "No spatial index exists for input layer, performance will be severely degraded"
+(ledger L42). The steps write to temporary layers that have no spatial index; the whole run took 47.3 s here,
+against 54.8 s for the model (ledgers L41, L42).
+
+**Cancel** is answered by `run`, which asks `feedback.isCanceled()` before each step and returns nothing once the
+answer is yes; the script then returns no outputs. Cancelled at 40%, it stopped after 19.3 s with no outputs and wrote
+no files (ledger L42).
+
+With the season 1 to 2 January 2019 the script ends in 0.2 s with the warning "No VIIRS detections between
+2019-01-01 and 2019-01-02 in this area" and no outputs, as the model's branch did (ledger L42).
+
+## 5. Check: the script against the model
+
+Chapter 12 saved the outputs of `fire_season` for the province. Compare them with the script's, row by row, on every
+field (ledger L42):
+
+| Output | Model | Script | Rows identical |
+|---|---|---|---|
+| Fire events | 3,003 | 3,003 | yes, and the 3,003 outlines too |
+| Events on peat | 1,098 | 1,098 | yes |
+| Events off peat | 1,905 | 1,905 | yes |
+| Detections with peat | 181,386, 87,298 on peat | 181,386, 87,298 on peat | yes |
+
+The comparison is on `event`, `n`, `t_start`, `t_end`, `first_day`, `last_day`, `days`, `kabupaten` and `n_kab` of
+each event, `peat_mean` of the split events, and `t_utc`, `CLUSTER_ID` and `peat_1` of each detection. Same steps,
+same settings, same answer: the script is the model, written down.
+
+The script in the repository, like `fire_events` as `qgis/model_ch12.py` builds it, has one step more than Chapter 12
+describes, added in Chapter 17: **Geometry by expression** before **Convex hull**, for an event whose detections lie on
+one line. It changes none of the rows above (ledger L48, L50).
+
+## Checkpoint
+
+You are ready for Chapter 14 when all of these are true:
+
+1. The console loop gives 3,003 events for 750 m and 48 hours.
+2. **Scripts > fire_season > Fire season** is in the Processing Toolbox.
+3. Run on the province with both satellites, it gives 3,003 events, 1,098 on peat and 1,905 off peat.
+4. Cancel stops it without writing outputs.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `IndexError: list index out of range` on `mapLayersByName` | no layer of that name in the project | the name as the Layers panel shows it |
+| `toString` is not found on `f["date_wib"]` | the field is text in that layer, not a date | use the value as it is, or `to_date` in an expression |
+| 7,777 events instead of 3,003 | `EPS2` or the time window given in hours | milliseconds: 48 × 3,600,000 |
+| "Seems there is no valid script in the file." | the file has no class derived from `QgsProcessingAlgorithm` | start from **Create New Script from Template…** |
+| The script is not in the Toolbox | saved outside `processing/scripts` | **Add Script to Toolbox…** |
+
+## What comes next
+
+The script and the model both need QGIS open and someone to press Run. Chapter 14 runs them with no window at all:
+from the command line, every morning, with the day's FIRMS file fetched first and a log to read when something goes
+wrong.

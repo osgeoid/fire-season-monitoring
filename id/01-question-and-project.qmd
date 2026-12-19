@@ -1,0 +1,395 @@
+---
+title: "Bab 1: Pertanyaan dan proyeknya"
+glance:
+  build: "proyek `kalteng.qgz` dalam SRGI2013 / UTM zone 49S, satu GeoPackage `kalteng.gpkg` berisi batas wilayah dan tabel luas kebakaran SiPongi, serta musim dan zona waktu tutorial ini sebagai variabel proyek"
+  needs: "QGIS 4.4, dan file-file di `sample-data/`"
+  time: "sekitar 60 menit"
+  level: "lanjut; Anda sudah menyelesaikan QGIS Menengah: Aksesibilitas Kesehatan, atau sudah terbiasa dengan ekspresi, Processing, dan GeoPackage"
+translated-from: e348976bffab
+---
+
+# Bab 1: Pertanyaan dan proyeknya
+
+Kalimantan Tengah adalah provinsi seluas 153.330 km² yang terbagi dalam 14 kabupaten dan kota (ledger L1), dengan
+sekitar 2,7 juta jiwa menurut grid WorldPop (ledger L14). Pada 2019 provinsi ini terbakar. SiPongi, sistem pemantauan
+kebakaran Kementerian Kehutanan, mencatat luas kebakaran provinsi ini pada tahun itu 317.749 ha, 19,3% dari seluruh
+Indonesia (ledger L10, L22). Menurut sensor VIIRS di satelit Suomi NPP, provinsi ini memiliki deteksi api terbanyak
+pada tahun itu dibandingkan provinsi lain mana pun: 91.746 (ledger L23).
+
+Tutorial ini mengajukan satu pertanyaan dalam lima bagian: **di mana dan kapan Kalimantan Tengah terbakar pada musim
+kebakaran 2019, berapa banyak di antaranya di lahan gambut, ke mana asapnya pergi, dan dapatkah QGIS membuat buletin
+harian tentangnya tanpa ada orang yang menunggu di depan layar?** Setiap bagian tutorial mengambil satu potongan:
+
+| Bagian | Pertanyaan | Bab |
+|---|---|---|
+| I. Data dalam skala besar | Apa yang dilihat satelit? | 1 sampai 3 |
+| II. Ruang dan waktu | Di mana dan kapan terbakar? | 4 sampai 7 |
+| III. Citra dan iklim | Apa yang terbakar, dan ke mana asapnya pergi? | 8 sampai 11 |
+| IV. Otomatisasi | Dapatkah QGIS melakukannya setiap hari dengan sendirinya? | 12 sampai 15 |
+| V. Berbagi dan batasan | Siapa lagi yang dapat memakainya, dan apa yang tidak dapat dikatakannya? | 16 sampai 18 |
+
+Setiap bab diakhiri dengan pemeriksaan: angka yang sama dicapai lewat jalur kedua, atau dibandingkan dengan sumber di
+luar bab itu. Pemeriksaan inilah yang membuat buletin di Bagian IV layak dipercaya.
+
+Bab ini menyiapkan pekerjaan. Bab ini menjelaskan apa yang dilihat satelit kebakaran dan apa yang terlewat olehnya,
+membaca tabel luas kebakaran SiPongi untuk melihat mengapa 2019, dan memilih sistem koordinat untuk provinsi yang
+terletak melintasi dua zona UTM dan khatulistiwa. Lalu bab ini memulai satu GeoPackage dan satu proyek yang dipakai di
+sepanjang tutorial.
+
+**Tujuan pembelajaran.** Setelah menyelesaikan bab ini, Anda akan dapat:
+
+- menjelaskan apa itu titik panas FIRMS, dan menyebutkan empat alasan sebuah kebakaran tidak terdeteksi;
+- memuat file teks dengan titik koma dan angka berformat Indonesia, dan mengubah teksnya menjadi angka;
+- menemukan zona UTM mana yang disentuh sebuah layer, dan berapa banyak bagiannya di utara khatulistiwa, dengan ekspresi;
+- membandingkan luas sebuah layer dalam beberapa sistem koordinat, termasuk satu yang diketik sebagai string PROJ, tanpa
+  memproyeksikannya ulang;
+- menjelaskan mengapa zona UTM selatan dapat memuat daratan di utara khatulistiwa;
+- menyimpan beberapa layer dan satu tabel ke dalam satu GeoPackage, dalam sistem koordinat baru;
+- menyimpan tanggal dan zona waktu sebagai variabel proyek, dan menghitung dengannya dalam ekspresi.
+
+**Sebelum menjalankan** bab ini, pasang QGIS 4.4. Tutorial ini melanjutkan
+[QGIS Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/), yang Bab 1-nya membandingkan dua
+zona UTM dengan mengukur keduanya dan memulai satu GeoPackage. Bab ini melakukan hal yang sama untuk kasus yang lebih
+sulit dan melewati lebih cepat langkah-langkah yang sudah Anda lihat di sana.
+
+## 1. Apa yang dilihat satelit kebakaran
+
+Data kebakaran tutorial ini berasal dari FIRMS, Fire Information for Resource Management System milik NASA (ledger
+L4). Dua jenis sensor memasoknya:
+
+| Sensor | Satelit | Piksel di nadir | Melintasi khatulistiwa, waktu setempat |
+|---|---|---|---|
+| VIIRS, produk api 375 m | Suomi NPP; NOAA-20 | sekitar 375 m | Suomi NPP sekitar 13.30 dan 01.30; NOAA-20 sekitar 50 menit lebih awal |
+| MODIS | Aqua; Terra | sekitar 1 km | Aqua sekitar 13.30 dan 01.30; Terra sekitar 10.30 |
+
+Sumber: ledger L16. Setiap satelit melintas di atas suatu tempat sekitar dua kali sehari, sekali pada siang hari dan
+sekali pada malam hari. Piksel paling kecil tepat di bawah satelit dan membesar ke arah tepi sapuannya; field `scan`
+dan `track` memberi ukuran sebenarnya (ledger L5, L16).
+
+**Titik panas adalah piksel, bukan api.** Menurut FIRMS, setiap deteksi mewakili pusat piksel yang ditandai berisi
+satu atau lebih api atau anomali panas lainnya, dan FIRMS tidak dapat menentukan letak atau ukuran api yang
+sebenarnya (ledger L16). Satu api kecil dapat menyalakan seluruh piksel 375 m; satu api besar menyalakan banyak
+piksel sekaligus.
+
+**Sebuah kebakaran bisa terlewat.** FIRMS menyebutkan alasannya (ledger L16):
+
+- kebakaran itu mulai dan berakhir di antara dua lintasan;
+- awan menutupinya;
+- asap tebal menutupinya, yang penting pada musim penuh asap;
+- tajuk pohon menutupinya, seperti pada api yang membara di bawah hutan, atau di gambut di bawah permukaan.
+
+MODIS biasanya mendeteksi api seluas sekitar 1.000 m²; api yang lebih kecil hanya dalam kondisi yang sangat baik
+(ledger L16). FIRMS tidak memberi angka seperti itu untuk VIIRS.
+
+Jadi tutorial ini menghitung **deteksi**, tidak pernah api, dan tidak pernah luas kebakaran. Luas kebakaran memerlukan
+data lain: angka SiPongi dibaca dari citra Landsat dengan titik panas dan pemeriksaan di lapangan (ledger L11), dan
+Bab 9 memetakan bekas terbakar dari Sentinel-2. Bab 18 membandingkan hitungan deteksi dengan keduanya.
+
+Dua perubahan sejak 2019 penting untuk Bagian IV. VIIRS di Suomi NPP berhenti pada 2 November 2026, dan Terra berhenti
+melakukan pengamatan pada 1 Desember 2026 (ledger L6). Musim dalam tutorial ini memiliki keempat satelit; tugas harian
+di Bab 14 berjalan dengan satelit yang masih mengorbit.
+
+## 2. Sebuah folder dan sebuah proyek
+
+1. Buat folder `kalteng`, dan di dalamnya folder `data`.
+2. Salin setiap file di `sample-data/` yang tidak berakhiran `.py` ke `kalteng/data`.
+3. Jalankan QGIS dan pilih **Project > New**.
+4. Pilih **Project > Save As…**, buka folder `kalteng`, dan simpan proyek sebagai `kalteng.qgz`.
+
+| File | Isi | Pertama dipakai |
+|---|---|---|
+| `kalteng_boundaries.gpkg` | desa, kecamatan, dan kabupaten di Kalimantan Tengah, serta 12 provinsi di sekitarnya, dari Badan Informasi Geospasial (ledger L1) | di sini |
+| `sipongi_luas_kebakaran.csv` | luas kebakaran per provinsi dan tahun, 2015 sampai 2025, dari SiPongi (ledger L10) | di sini |
+| `firms_viirs_snpp_2019.csv`, `firms_viirs_noaa20_2019.csv`, `firms_modis_2019.csv` | setiap deteksi FIRMS tahun 2019 dalam sebuah kotak di sekitar provinsi, satu file per sensor (ledger L3) | Bab 2 dan 3 |
+| `kalteng_peat_cifor.tif` | gambut atau bukan gambut, dalam sel sekitar 124 m, dari CIFOR (ledger L7) | Bab 7 |
+| `kalteng_population_2019.tif`, `kalteng_landcover_2020.tif` | penduduk dan tutupan lahan, pada satu grid sekitar 90 m (ledger L14) | Bab 7 dan 11 |
+| `kalteng_era5_wind_2019.nc`, `kalteng_era5_rain_2019.nc` | angin setiap 6 jam dan hujan harian, Juli sampai November 2019, dari ERA5 (ledger L12) | Bab 10 |
+
+Ketentuan penggunaan setiap file ada di `LICENSE-CONTENT.md`. Batas wilayah dari BIG hanya boleh dipakai untuk
+keperluan nonkomersial (ledger L2).
+
+## 3. Mengapa 2019: tabel SiPongi
+
+`sipongi_luas_kebakaran.csv` ditulis dengan cara Indonesia: field dipisahkan titik koma, ribuan dengan titik, dan
+desimal dengan koma, seperti `9.158,45`. Buka file itu di editor teks untuk melihatnya.
+
+1. Pilih **Layer > Add Layer > Add Delimited Text Layer…**.
+2. **File name**: `kalteng/data/sipongi_luas_kebakaran.csv`.
+3. **File Format**: **Custom delimiters**, dan centang hanya **Semicolon**.
+4. **Record and Fields Options**: centang **First record has field names** dan **Detect field types**.
+5. **Geometry Definition**: **No geometry (attribute only table)**.
+6. Klik **Add**, lalu **Close**.
+
+Buka tabel atributnya: 418 baris, satu per provinsi dan tahun (ledger L10). `tahun` rata kanan, berarti angka;
+`luas_ha` rata kiri, berarti teks. Opsi **Decimal separator is comma** di dialog yang sama tidak membantu di sini:
+meskipun dicentang, `luas_ha` tetap teks, karena titik di antara ribuannya (ledger L22).
+
+Teks tidak dapat dijumlahkan, dan `to_real` tidak membaca format Indonesia: `to_real('913,27')` gagal dengan "Cannot
+convert '913,27' to double" (ledger L22). Hapus titiknya dulu, lalu ubah koma menjadi titik. Buka kalkulator field
+(Ctrl+I), centang **Create virtual field**, dan buat field `ha`, **Decimal number (real)**:
+
+```
+to_real(replace(replace("luas_ha", '.', ''), ',', '.'))
+```
+
+Urutannya penting: bila dibalik, `9.158,45` menjadi `9.158.45`, yang sama sekali bukan angka. Virtual field adalah
+satu-satunya jenis field yang dapat diterima file teks; field ini menjadi field biasa ketika tabelnya disimpan ke
+GeoPackage di bagian 7. Lima belas baris tidak memiliki luas dan memberi NULL, kebanyakan provinsi pada tahun-tahun
+sebelum provinsi itu ada (ledger L10).
+
+![Tabel SiPongi dengan virtual field `ha`: luas yang sama sebagai teks di `luas_ha`, dan sebagai angka.](images/01-sipongi.png){fig-alt="Tabel atribut sipongi_luas_kebakaran dengan kolom id_mendagri, provinsi, tahun, luas_ha, dan ha. Baris yang terlihat adalah Aceh dari 2015 sampai 2025, lalu Sumatera Utara. id_mendagri, tahun, dan ha rata kanan; luas_ha rata kiri dan berisi 913,27, 9.158,45, dan 3.865,16 di tiga baris pertama, sedangkan ha berisi 913.27, 9158.45, dan 3865.16."}
+
+Sekarang baca musim-musimnya. Pilih layernya, buka panel **Statistics** (**View > Panels > Statistics**), pilih
+field `ha`, dan centang **Selected features only**. Lalu pilih baris-baris satu tahun setiap kali dengan **Select
+Features by Expression** (Ctrl+F3), misalnya `"tahun" = 2019`, dan baca **Sum**:
+
+| Tahun | Indonesia, ha | Kalimantan Tengah, ha |
+|---|---|---|
+| 2015 | 2.611.411 | 583.833 |
+| 2016 | 438.363 | 6.148 |
+| 2017 | 165.484 | 1.744 |
+| 2018 | 529.267 | 47.433 |
+| **2019** | **1.649.258** | **317.749** |
+| 2020 | 296.942 | 7.681 |
+| 2021 | 358.867 | 3.653 |
+| 2022 | 204.894 | 1.554 |
+| 2023 | 1.161.193 | 165.896 |
+| 2024 | 376.805 | 11.460 |
+| 2025 | 359.619 | 4.804 |
+
+Jumlah dari tabel untuk semua provinsi (ledger L22); total tahunannya sama dengan yang diberikan SiPongi sendiri
+(ledger L10). Tiga tahun menonjol: 2015, 2019, dan 2023. Pada 2019 hanya Sumatera Selatan yang terbakar lebih luas
+daripada Kalimantan Tengah (336.798 ha), dan keduanya bersama-sama mencakup 39,7% dari seluruh negeri (ledger L22).
+
+Mengapa 2019 dan bukan 2015, tahun yang lebih besar? Karena datanya. Untuk 2019, FIRMS memiliki file standar yang
+sudah diperiksa untuk seluruh tahun dari tiga sensor, VIIRS di Suomi NPP dan di NOAA-20, serta MODIS (ledger L3),
+sehingga Bab 3 dapat membandingkan satu sensor dengan sensor lain. BMKG, badan cuaca, menyebutkan bahwa musim kemarau
+panjang 2019 didorong oleh El Niño sampai Juli 2019 lalu diikuti Indian Ocean Dipole positif, dan mencatat 52 bencana
+kebakaran hutan dan lahan disertai asap pada tahun itu (ledger L20).
+
+Luas kebakaran bukan jumlah deteksi: pada 2019 Kalimantan Tengah memiliki 1,8 kali deteksi VIIRS Sumatera Selatan
+untuk luas kebakaran yang sedikit lebih kecil (ledger L23). Bab 18 kembali membahas hal ini.
+
+## 4. Letak provinsi
+
+Di panel **Browser**, buka `kalteng/data/kalteng_boundaries.gpkg` dan seret layer `provinsi` dan `kabupaten` ke
+panel **Layers**. Proyek mengambil EPSG:4326 dari layer pertama.
+
+![Kalimantan Tengah di antara tetangganya. Digambar di atas gambar ini: 114° BT, batas antara zona UTM 49 dan 50 (merah), dan khatulistiwa (biru).](images/01-kalteng.png){fig-alt="Jendela QGIS dengan layer kabupaten, provinsi, dan sipongi_luas_kebakaran, yang terakhir dengan ikon tabel. Peta menampilkan empat belas kabupaten di Kalimantan Tengah dalam warna pasir, di antara provinsi-provinsi tetangga di Kalimantan dalam abu-abu pucat. Sebuah garis merah tegak melintasi provinsi kira-kira dua pertiga dari ujung baratnya, dan sebuah garis biru mendatar melintasi ujung utaranya, tempat satu kabupaten menjangkau ke atas garis itu. Bilah status menampilkan EPSG:4326."}
+
+Pilih `kabupaten`, buka kalkulator field, dan ketik di kotak ekspresi, tanpa membuat field:
+
+```
+floor((x_min($geometry) + 180) / 6) + 1
+```
+
+Ini adalah zona UTM titik paling barat sebuah fitur (Bab 5 Dasar QGIS menjelaskan rumusnya). **Feature**
+menampilkan setiap kabupaten berdasarkan field pertamanya, kode BPS. Dengan tanda panah di sampingnya, telusuri
+kabupaten satu per satu, lalu ganti `x_min` dengan `x_max`. Enam kabupaten terletak di zona 49 dari ujung ke ujung;
+Barito Selatan, Barito Utara, dan Barito Timur terletak di zona 50; Kapuas, Pulang Pisau, Gunung Mas, Murung Raya,
+dan Kota Palangkaraya terletak melintasi garis itu (ledger L21).
+
+Berapa banyak yang terletak di sebelah timur 114°, dan berapa banyak di utara khatulistiwa? Dua ekspresi menjawabnya,
+masing-masing untuk seluruh provinsi. `aggregate(@layer, 'collect', $geometry)` membuat satu geometri dari semua
+fitur, dan `intersection` memotongnya dengan sebuah kotak:
+
+```
+area(intersection(aggregate(@layer, 'collect', $geometry),
+                  geom_from_wkt('POLYGON((114 -5, 117 -5, 117 2, 114 2, 114 -5))')))
+/ area(aggregate(@layer, 'collect', $geometry)) * 100
+```
+
+Pratinjaunya 36,2: persen provinsi di sebelah timur 114° BT. Ganti kotaknya dengan
+`POLYGON((110 0, 117 0, 117 2, 110 2, 110 0))`, daratan di utara khatulistiwa: 7,3. Semuanya di Murung Raya, dan
+47,3% Murung Raya terletak di utara khatulistiwa (ledger L21). Bagian-bagian ini diukur dalam derajat, bukan pada
+elipsoid, dan itu cukup dekat untuk dijadikan dasar keputusan.
+
+![Zona ujung timur Murung Raya, kode BPS 6213, adalah 50; ujung baratnya ada di zona 49.](images/01-zone.png){fig-alt="Field Calculator pada kabupaten. Kotak ekspresi berisi floor((x_max($geometry) + 180) / 6) + 1. Di bawahnya, Feature: 6213, dan Preview: 50."}
+
+Klik **Cancel**.
+
+## 5. Sistem koordinat yang mana? Ukur tiga
+
+Jadi provinsi ini memiliki dua masalah sekaligus: batas zona di tengahnya dan daratan di kedua sisi khatulistiwa.
+Keduanya tidak menghalangi zona UTM. Sebuah zona dibuat untuk 6° yang dicakupnya, dan dapat dipakai sedikit di
+luarnya, dengan peregangan yang bertambah seiring jarak dari meridian tengahnya. Dan huruf S dalam "zone 49S" hanya
+berarti 10.000.000 m ditambahkan ke setiap northing, agar northing tetap positif di selatan khatulistiwa; di utara
+khatulistiwa northing berlanjut di atas 10.000.000 tanpa terputus.
+
+Pertanyaannya, zona mana yang lebih sedikit meregangkan provinsi ini, dan apakah proyeksi yang dibuat khusus untuk
+provinsi ini akan lebih baik. Buat empat virtual field pada `kabupaten`, masing-masing dengan kalkulator field:
+**Create virtual field**, **Decimal number (real)**:
+
+| Nama field output | Ekspresi |
+|---|---|
+| `km2_ellipsoid` | `$area / 1000000` |
+| `km2_utm49s` | `area(transform($geometry, 'EPSG:4326', 'EPSG:9489')) / 1000000` |
+| `km2_utm50s` | `area(transform($geometry, 'EPSG:4326', 'EPSG:9490')) / 1000000` |
+| `km2_tm113` | `area(transform($geometry, 'EPSG:4326', 'PROJ:+proj=tmerc +lat_0=0 +lon_0=113.3 +k=0.9996 +x_0=500000 +y_0=10000000 +ellps=WGS84 +units=m +no_defs')) / 1000000` |
+
+EPSG:9489 adalah SRGI2013 / UTM zone 49S, dan EPSG:9490 adalah SRGI2013 / UTM zone 50S (ledger L21). Yang terakhir
+tidak ada di daftar mana pun: proyeksi Transverse Mercator dengan parameter UTM tetapi dengan meridian tengah di
+113,3° BT, bagian tengah provinsi, yang ditulis sebagai string PROJ. `transform` menerima string seperti itu setelah
+`PROJ:`.
+
+![Empat luas untuk setiap kabupaten: pada elipsoid, dan pada bidang datar di masing-masing dari tiga proyeksi.](images/01-areas.png){fig-alt="Tabel atribut kabupaten dengan kolom fid, kab_bps, kab_kemendagri, kabupaten, km2_ellipsoid, km2_utm49s, km2_utm50s, dan km2_tm113, luasnya dengan banyak angka desimal. Kotawaringin Barat 9475.08..., 9469.36..., 9547.21..., 9474.38...; Barito Utara 9984.80..., 10029.64..., 9987.70..., 9987.42...; Murung Raya 23575.33..., 23634.95..., 23612.12..., 23564.58...."}
+
+| Kabupaten | Elipsoid, km² | Zona 49S | Zona 50S | TM di 113,3° BT |
+|---|---|---|---|---|
+| Sukamara (paling barat) | 3.168,35 | −0,08% | +0,97% | +0,06% |
+| Kotawaringin Barat | 9.475,08 | −0,06% | +0,76% | −0,01% |
+| Katingan | 20.382,69 | +0,06% | +0,40% | −0,07% |
+| Kota Palangkaraya | 2.848,70 | +0,16% | +0,24% | −0,07% |
+| Murung Raya | 23.575,33 | +0,25% | +0,16% | −0,05% |
+| Barito Utara (paling timur) | 9.984,81 | +0,45% | +0,03% | +0,03% |
+| **Provinsi** | **153.330,10** | **+0,14%** | **+0,36%** | **−0,04%** |
+
+Enam dari 14 kabupaten, dari barat ke timur, dan seluruh provinsi; selisihnya dihitung terhadap elipsoid. Ke-14
+kabupaten ada di ledger L21. Baca tabel ini sebagai berikut:
+
+- **Zona 49S lebih sedikit meregangkan provinsi daripada zona 50S**: 0,14% dibandingkan 0,36% secara keseluruhan, dan
+  paling banyak 0,45% di satu kabupaten dibandingkan 0,97%. Sebagian besar daratan ada di sebelah barat 114°.
+- **Proyeksi yang dibuat untuk provinsi ini paling baik**, dalam selisih 0,08% di mana pun, tetapi hanya unggul 0,1
+  poin persentase untuk keseluruhan. Konsekuensinya adalah sistem koordinat yang tidak dimiliki orang lain: setiap file,
+  setiap rekan kerja, dan setiap tool di Bagian IV harus menyertakan definisinya.
+- **Jarak dalam tutorial ini besar dibandingkan galat-galat ini.** Bab 5 mengelompokkan titik panas pada jarak dalam
+  orde satu kilometer; 0,45% dari satu kilometer adalah 4,5 m, seperseratus dari satu piksel VIIRS. Panjang meregang
+  kira-kira setengah dari luas: di ujung timur provinsi, di 115,85° BT, skala di zona 49S adalah 1,0032 sepanjang
+  garis dan 1,0064 untuk luas (ledger L21).
+
+Ujian terakhir, khatulistiwa. Di kalkulator field, lihat pratinjau `y_max(transform($geometry, 'EPSG:4326', 'EPSG:9489'))`
+pada Murung Raya: 10.087.636 m, di atas sepuluh juta dan positif. Di zona 49N, EPSG:9479, provinsi yang
+sama membentang dari −391.633 sampai 87.636 m: bagian selatannya mendapat northing negatif. Luas di 49N dan 49S
+identik sampai angka terakhir; hanya false northing-nya yang berbeda (ledger L21).
+
+Tutorial ini memakai **SRGI2013 / UTM zone 49S (EPSG:9489)**. QGIS mencantumkan wilayah penggunaannya 108° sampai
+114° BT dan di selatan khatulistiwa, jadi 36% provinsi terletak di luarnya. Wilayah penggunaan adalah saran, ditulis
+untuk zona secara keseluruhan; tabel di atas adalah hasil pengukuran untuk provinsi ini, dan itulah dasar pilihannya.
+
+## 6. Proyek dalam zona 49S
+
+1. Pilih **Project > Properties…**, halaman **CRS**.
+2. Di **Filter**, ketik `9489`, lalu klik **SRGI2013 / UTM zone 49S**.
+3. Klik **OK**.
+
+![Project Properties, halaman CRS: SRGI2013 / UTM zone 49S, EPSG:9489.](images/01-project-crs.png){fig-alt="Halaman CRS di Project Properties. Kotak filter berisi 9489. Di daftar predefined coordinate reference systems, di bawah Projected dan Universal Transverse Mercator (UTM), SRGI2013 / UTM zone 49S dengan authority ID EPSG:9489 terpilih. Di bawahnya, propertinya menyebutkan Units: meters, dan peta kecil menampilkan wilayah penggunaan zona itu sebagai jalur merah di atas Kalimantan bagian barat dan Jawa; kotak ungu layer-layer, di sekitar Kalimantan Tengah, menjangkau jauh ke timur melewati jalur itu."}
+
+Peta kecil itu menampilkan apa yang diukur di bagian 5: kotak layer-layer, berwarna ungu, menjangkau melewati jalur
+merah wilayah penggunaan. Bilah status menampilkan `EPSG:9489`. Layer-layernya masih dalam derajat, diproyeksikan
+ulang secara langsung; bagian berikutnya menyimpannya dalam meter.
+
+## 7. Satu GeoPackage untuk seluruh tutorial
+
+Setiap layer yang dibuat dalam tutorial ini masuk ke satu file, `kalteng/data/kalteng.gpkg`, dalam EPSG:9489.
+
+**Kabupaten.** Klik kanan `kabupaten` dan pilih **Export > Save Features As…**:
+
+1. **Format**: **GeoPackage**.
+2. **File name**: `kalteng/data/kalteng.gpkg`.
+3. **Layer name**: `kabupaten`.
+4. **CRS**: **SRGI2013 / UTM zone 49S** (EPSG:9489).
+5. Di bawah **Select fields to export and their export options**, hapus centang keempat field `km2_`: field-field itu
+   sudah menjawab pertanyaan bagian 5.
+6. Biarkan **Add saved file to map** tercentang, lalu klik **OK**.
+
+![Save Features As: kabupaten disimpan ke kalteng.gpkg, dalam SRGI2013 / UTM zone 49S.](images/01-save-as.png){fig-alt="Dialog Save Vector Layer as. Format GeoPackage; File name berakhiran kalteng\\data\\kalteng.gpkg; Layer name kabupaten; CRS EPSG:9489 - SRGI2013 / UTM zone 49S. Di bawah Select fields to export and their export options, fid, kab_bps, kab_kemendagri, dan kabupaten tercentang, sedangkan km2_ellipsoid dan km2_utm49s tidak tercentang, dengan daftar digulir sehingga dua field km2 lainnya tepat di bawahnya. Add saved file to map tercentang."}
+
+Ganti nama layer baru menjadi `kabupaten`, lalu hapus layer yang dari `kalteng_boundaries.gpkg`.
+
+**Sisanya.** Simpan `provinsi` dengan cara yang sama, lalu seret `kecamatan` dan `desa` dari `kalteng_boundaries.gpkg`
+dan simpan juga, masing-masing ke `kalteng.gpkg` dengan namanya sendiri. Simpan tabel SiPongi sebagai `sipongi`:
+virtual field `ha`-nya masuk ke file sebagai field biasa berisi angka desimal (ledger L22). Ganti nama setiap layer
+baru sesuai nama layernya, lalu hapus layer-layer dari `kalteng_boundaries.gpkg` dan file CSV-nya.
+
+Di panel **Browser**, buka `kalteng.gpkg`: isinya `desa`, `kabupaten`, `kecamatan`, `provinsi`, dan `sipongi`.
+Simpan proyek (Ctrl+S).
+
+## 8. Musim dan zona waktu sebagai variabel proyek
+
+Dua pengaturan muncul di setiap bab: hari-hari mana yang dihitung sebagai musim, dan seberapa jauh waktu setempat dari
+UTC. FIRMS memberi waktu setiap deteksi dalam UTC (ledger L5); penduduk Palangka Raya hidup menurut Waktu Indonesia
+Barat, UTC ditambah tujuh jam, yang ditetapkan untuk Kalimantan Tengah oleh Keputusan Presiden 41/1987 (ledger L19).
+
+1. Pilih **Project > Properties…**, halaman **Variables**.
+2. Klik **Add variable** tiga kali, lalu isi:
+
+| Variabel | Nilai |
+|---|---|
+| `season_start` | 2019-07-01 |
+| `season_end` | 2019-11-30 |
+| `utc_offset_h` | 7 |
+
+3. Klik **OK**.
+
+![Project Properties, halaman Variables: musim dan zona waktu tutorial ini.](images/01-variables.png){fig-alt="Halaman Variables di Project Properties. Sebuah pohon dengan grup Global tertutup dan grup Project terbuka: baris-baris read-only dari layer_ids sampai project_vertical_crs_wkt, di antaranya project_crs 'EPSG:9489', project_crs_description 'SRGI2013 / UTM zone 49S', dan project_ellipsoid 'EPSG:7030', dan di bagian akhir tiga baris baru season_end '2019-11-30', season_start '2019-07-01', dan utc_offset_h '7'. Tombol plus hijau dan tombol minus ada di bawah pohon itu."}
+
+Mengapa Juli sampai November? Data angin dan hujan di Bab 10 mencakup lima bulan itu (ledger L12), dan Bab 2
+mengukur berapa banyak deteksi tahun itu yang jatuh di dalamnya. Bila disimpan sebagai variabel, tanggalnya dapat
+diubah di satu tempat ketika Bab 10 membaca dari data hujan kapan musim kemarau dimulai dan berakhir.
+
+Nilai-nilainya tampil dalam tanda kutip, bahkan angka 7: variabel proyek disimpan sebagai teks, sampai sebuah ekspresi
+menjadikannya sesuatu yang lain. Di kalkulator field layer mana pun, ketik:
+
+```
+day(to_date(@season_end) - to_date(@season_start)) + 1
+```
+
+Pratinjaunya 153: jumlah hari dalam musim, kedua ujungnya dihitung (ledger L21). `to_date` mengubah teks menjadi
+tanggal, selisihnya adalah sebuah interval, dan `day` memberi panjangnya dalam hari.
+
+## 9. Pemeriksaan: luas provinsi
+
+Apakah provinsi di `kalteng.gpkg` seluas angka resminya? BPS memberi luas setiap kabupaten dan kota di Kalimantan
+Tengah, diambil dari keputusan Menteri Dalam Negeri tahun 2022: seluruhnya 153.443,90 km² (ledger L18).
+
+Pilih `kabupaten` (yang dari `kalteng.gpkg`), buka kalkulator field, dan baca pratinjau masing-masing:
+
+| Ekspresi | Yang diukur | Pratinjau |
+|---|---|---|
+| `sum($area) / 1000000` | pada elipsoid | 153.330,10 |
+| `sum(area($geometry)) / 1000000` | bidang datar, di zona 49S | 153.545,74 |
+
+![Pemeriksaan: provinsi yang diukur pada bidang datar di zona 49S, 153.546 km², dalam selisih 0,07% dari BPS.](images/01-check.png){fig-alt="Field Calculator pada kabupaten dari kalteng.gpkg. Kotak ekspresi berisi sum(area($geometry)) / 1000000; Feature: 6201; Preview: 153545.7388015144."}
+
+Elipsoid 0,07% di bawah BPS, dan zona 49S 0,07% di atasnya (ledger L21). Dua belas dari 14 kabupaten sesuai dengan BPS
+dalam selisih 0,06% pada elipsoid, kebanyakan sampai beberapa perseratus km². Dua tidak: Sukamara 142,85 km² lebih
+kecil dalam batas wilayah BIG daripada dalam keputusan itu, dan tetangganya Lamandau 39,84 km² lebih luas (ledger L18,
+L21). Batas wilayah 2026 dan keputusan 2022 menggambar Sukamara secara berbeda.
+
+Tutorial ini memakai batas wilayah BIG sebagai acuan letak garis batas: setiap luas dan setiap hitungan per
+kabupaten di bab-bab berikutnya berasal darinya. Angka BPS hanya menjadi
+pembanding dalam pemeriksaan ini. Untuk Sukamara dan Lamandau keduanya berbeda lebih dari sekadar pembulatan, sehingga
+angka per kabupaten dari tutorial ini dan dari BPS tidak akan sama di sana.
+
+Jika pratinjau kedua sekitar 12,46, layernya masih dalam derajat: itu adalah provinsi dalam derajat persegi. Jika
+sekitar 153.875, layernya berada di zona 50S (ledger L21).
+
+## Checkpoint
+
+Anda siap untuk Bab 2 bila semua hal ini benar:
+
+1. `kalteng.qgz` terbuka dalam **EPSG:9489**.
+2. `kalteng.gpkg` memuat `kabupaten` (14), `kecamatan` (136), `desa` (1.571), `provinsi` (12), dan `sipongi` (418),
+   dan tidak ada layer proyek yang berasal dari `kalteng_boundaries.gpkg` atau file CSV.
+3. `sipongi` memiliki field `ha` berisi angka desimal, dan baris-baris tahun 2019 berjumlah 1.649.258 ha.
+4. **Project > Properties > Variables** menampilkan `season_start` 2019-07-01, `season_end` 2019-11-30, dan
+   `utc_offset_h` 7, dan menurut ekspresi panjang musimnya 153 hari.
+5. Pada `kabupaten`, `sum(area($geometry)) / 1000000` menampilkan pratinjau 153.545,74, dalam selisih 0,07% dari BPS.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Tabel SiPongi memiliki satu kolom berisi baris-baris utuh | Pemisahnya masih koma | **Custom delimiters**, hanya **Semicolon** |
+| `ha` bernilai NULL di setiap baris | `to_real` diberi teks dengan komanya atau dengan titik-titiknya masih ada | Hapus titiknya dulu, lalu ganti komanya, seperti di bagian 3 |
+| `ha` bernilai 9,158, bukan 9.158,45 | Penggantiannya dilakukan dengan urutan terbalik, atau hanya komanya yang diganti | Pakai ekspresi di bagian 3 persis seperti tertulis |
+| Ekspresi dengan `PROJ:` memberi NULL | Salah ketik di string PROJ | Salin seluruhnya; setiap parameter diawali `+` |
+| Pemeriksaan luas menampilkan pratinjau sekitar 12,46 | Layernya yang dari `kalteng_boundaries.gpkg`, dalam derajat | Pilih `kabupaten` dari `kalteng.gpkg` |
+| Pemeriksaan luas menampilkan pratinjau sekitar 153.875 | Layer disimpan di zona 50S (EPSG:9490) | Simpan lagi dalam EPSG:9489 |
+| `day(...)` memberi 152 | `+ 1`-nya tidak ada | Kedua ujung musim dihitung |
+
+## Selanjutnya
+
+Pertanyaannya sudah tetap, begitu pula sistem koordinat, file, dan musimnya. Bab 2 memuat 182.772 deteksi VIIRS
+tahun 2019 di sekitar provinsi, memfilternya saat dimuat, membuat indeksnya, dan menghitung deteksi di Kalimantan
+Tengah dengan tiga cara.

@@ -1,0 +1,284 @@
+---
+title: "Chapter 14: Without the window"
+glance:
+  build: "a daily chain that runs with no one at the keyboard: `prepare_firms.py`, which adds the day's FIRMS file to the season without adding a detection twice, `daily.py`, which runs every step through `qgis_process` and writes a log, and `daily.bat`, which Windows Task Scheduler starts every morning"
+  needs: "the script of Chapter 13"
+  time: "about 120 minutes"
+  level: "advanced"
+---
+
+# Chapter 14: Without the window
+
+The script of Chapter 13 gives the model's answer, but someone still has to open QGIS, choose the layers and press
+Run. A bulletin that comes out every morning cannot wait for that. This chapter takes the window away: the same
+algorithms run from the command line, the day's detections are fetched from FIRMS first, Windows starts the whole
+chain at a set time, and a log says what happened, especially when something did not.
+
+**Learning objectives.** By the end of this chapter you will be able to:
+
+- run any Processing algorithm, model or script with `qgis_process`, its parameters given as JSON;
+- avoid the two traps of running it from Windows: a `|` in a layer path and a `\` in a script path;
+- fetch the FIRMS file of the last 24 hours and add it to the season without adding a detection twice;
+- chain the steps in a small Python program that stops at the first failure and keeps a log;
+- schedule the chain with Windows Task Scheduler, and read the log when it fails;
+- check that the scheduled run writes what the dialog writes.
+
+## 1. qgis_process
+
+QGIS installs a command-line program beside itself, `qgis_process`. With the OSGeo4W installer it is started by
+`qgis_process-qgis.bat` in the `bin` folder of the install, which sets up the environment first; the examples below
+use that name. Open a **Command Prompt** and go to that folder, or give its full path.
+
+```
+qgis_process-qgis.bat --version
+qgis_process-qgis.bat list
+qgis_process-qgis.bat help native:stdbscanclustering
+```
+
+`--version` names QGIS 4.4.0-Auckland with Qt 6.11.3, Python 3.12.16 and GDAL 3.13.3 here (ledger L44). `list` prints
+every algorithm of every provider, with its id; `help` prints one algorithm's parameters, their types and their
+allowed values. `--version` answers in under a second, but every call that needs the algorithms starts QGIS
+without its window first: 17.8 s for `list` here, 17.5 to 19.1 s for `help`, and 17 to 22 s for a short run, most of
+it before any work starts (ledger L44). A chain of five calls spends a minute and a half
+starting up. That is fine once a day; it would
+not be for a thousand files.
+
+A run gives the parameters after `--`, each as `NAME=value`:
+
+```
+qgis_process-qgis.bat run native:buffer -- INPUT=kabupaten.shp DISTANCE=1000 OUTPUT=buffer.gpkg
+```
+
+Every Processing dialog writes this line for you: **Advanced > Copy as qgis_process Command** at the bottom of the
+dialog puts it on the clipboard, filled with what the dialog holds. Next to it, **Copy as JSON** gives the same
+parameters as JSON, which is the form this chapter uses.
+
+### Two traps on Windows
+
+**A `|` in a layer path.** A layer inside a GeoPackage is written `kalteng.gpkg|layername=kabupaten`. On the
+Windows command line `|` sends the output of one program to another, so the command breaks before `qgis_process`
+sees it: written bare, the Command Prompt answered "'layername' is not recognized as an internal or external
+command, operable program or batch file." (ledger L44). Quotes around the whole parameter,
+`"INPUT=C:/kalteng/data/kalteng.gpkg|layername=kabupaten"`, do work there; but an expression has quotes of its own,
+and a program that builds the command adds another layer of quoting to get right. The way round all of it is to give
+the parameters as JSON on **standard input**, with `-` in place of the parameters:
+
+```
+qgis_process-qgis.bat run native:extractbyexpression - < extract.json
+```
+
+where `extract.json` holds
+
+```json
+{
+  "inputs": {
+    "INPUT": "C:/kalteng/data/kalteng.gpkg|layername=hotspots_noaa20",
+    "EXPRESSION": "\"date_wib\" = to_date('2019-09-14')",
+    "OUTPUT": "C:/kalteng/daily/one_day.gpkg"
+  }
+}
+```
+
+A file of this form, with a `|` in its input and quotes in its expression, ran in a Command Prompt here with exit
+code 0 (ledger L44). The answer comes back as JSON too, on standard output, with the inputs, a `log` and the
+`results`. The log holds lists named `info`, `warning` and `errors`, whichever the run produced. A program can read all of it instead of reading
+text meant for people. A `"project_path"` beside `"inputs"` opens a project first, so that the layer names and the
+layouts of the project can be used.
+
+**A `\` in a script path.** A Processing script or model file is run by its path in place of an algorithm id.
+`qgis_process` puts that path into Python text, where a backslash starts an escape sequence. Given as
+`C:\Users\...\qgis\fire_season_script.py`, both scripts of this tutorial failed with "... is not a valid
+Processing script!" and exit code 3221226505; the same paths with `/` worked (ledger L44). Write script paths with
+forward slashes: `C:/Users/.../qgis/fire_season_script.py`.
+
+## 2. The day's detections
+
+FIRMS publishes the detections of the last 24 hours, 48 hours and 7 days as CSV files per region, with no key needed.
+For Indonesia the region is South East Asia, and VIIRS has two files: NOAA-20 (`J1_VIIRS_C2_SouthEast_Asia_24h.csv`)
+and NOAA-21 (`J2_...`). There is no S-NPP file any more: delivery of new Suomi NPP data ceased on 2 November 2026,
+and NASA points its users to NOAA-20 and NOAA-21 (ledger L43). A season from 2027 on is NOAA-20 and NOAA-21; the
+2019 season of this tutorial is S-NPP and NOAA-20. The script of Chapter 13 takes any list of satellites, so both
+work.
+
+The two files fetched on 19 December 2026 at 07:19 UTC (ledger L44):
+
+| File | Size | Rows | First and last pass (UTC) | In Kalimantan Tengah |
+|---|---|---|---|---|
+| NOAA-20 | 100,550 bytes | 1,196 | 18 Dec 04:16 to 19 Dec 03:57 | 14 |
+| NOAA-21 | 106,836 bytes | 1,275 | 18 Dec 03:17 to 19 Dec 04:50 | 4 |
+
+The live files are not quite the archive files of Chapter 2. Their columns are `latitude`, `longitude`, `bright_ti4`,
+`scan`, `track`, `acq_date`, `acq_time`, `satellite`, `confidence`, `version`, `bright_ti5`, `frp` and `daynight`:
+there is no `instrument` and no `type`, `confidence` is written as words (`nominal`, `low`, `high`) instead of
+`n`, `l`, `h`, `version` is `2.0NRT`, and `acq_time` keeps its leading zero, `0421` (ledger L44). The
+expressions of Chapter 3 read `acq_time` with `lpad(to_string(...), 4, '0')`, so they give the same time from
+either form.
+
+### Adding a day to the season
+
+`qgis/prepare_firms.py` is a Processing script that does Chapter 3 to one file: it reads the CSV as points, adds
+`t_utc`, `date_wib` and `hour_wib` with the expressions of Chapter 3, reprojects to EPSG:9489, keeps the detections
+inside a kabupaten and adds the kabupaten name. Then it adds them to a season GeoPackage, and this is the part that
+matters for a daily run: the 24-hour file of today overlaps the one of yesterday, and the same file may be fetched
+twice. A detection is added only if no detection with the same satellite, date, time, latitude and longitude (to
+five decimals) is in the season already. It reports four numbers: rows in the file, rows in the area, added, and
+already there.
+
+Run through `qgis_process` on the two live files and then on the NOAA-20 file a second time (ledger L44):
+
+| Run | Seconds | Rows | In the area | Added | Already in the season |
+|---|---|---|---|---|---|
+| NOAA-20 | 31.1 | 1,196 | 14 | 14 | 0 |
+| NOAA-21 | 18.0 | 1,275 | 4 | 4 | 0 |
+| NOAA-20 again | 18.1 | 1,196 | 14 | 0 | 14 |
+
+**Check.** The same script on the 2019 NOAA-20 archive file must give the detections of Chapter 3. Of 181,138 rows,
+90,743 fall in a kabupaten; a second run adds none of them again. Of the 90,743, 90,630 are of `type` 0, and these
+are the 90,630 rows of `hotspots_noaa20` in a kabupaten, identical in `t_utc`, `date_wib`, `hour_wib`, `kabupaten`,
+latitude and longitude (ledger L44). The other 113 are type 2 (73) and type 3 (40), which Chapters 2 and 3 left out. The
+live files have no `type` column, so the daily chain cannot leave them out; in 2019 they were 0.12% of the
+province's NOAA-20 detections.
+
+## 3. The chain
+
+`qgis/daily.py` puts the steps in order. It is plain Python with nothing but the standard library, and every GIS
+step in it is one `qgis_process run` with its parameters as JSON on standard input:
+
+1. **fetch** the two 24-hour files, saved with the date in their names (`2026-12-19_J1_VIIRS_...csv`);
+2. **prepare** each one into the season GeoPackage of the year;
+3. **fire season**, the script of Chapter 13, from the start of the season to the day, into `today/`;
+4. **detections per day** and **detections per day and kabupaten**, with Statistics by categories, for Chapter 15;
+5. **bulletin**, the layout of Chapter 15 exported to PDF.
+
+With `--day 2019-09-14` it skips the fetch and runs on the two VIIRS layers of Chapter 3, which is how the rest of
+this tutorial uses it. With `--no-export` it stops before the bulletin. With `--no-fetch` it runs a live day again from the season already prepared, without
+downloading. The settings at its top are paths: where QGIS is, where the chain writes, where the data of
+Chapters 1 and 3 are.
+
+Each step writes to the day's log, `logs/2019-09-14.log`, before and after it runs:
+
+```
+--- fire season: qgis_process run C:/.../qgis/fire_season_script.py
+    inputs {"detections": [...], "area": ..., "season_start": "2019-07-01", "season_end": "2019-09-14", ...}
+    exit code 0, 44.3 s
+    results {"fire_events": ".../today/fire_events.gpkg", ...}
+```
+
+and the warnings and errors that `qgis_process` returned. The chain stops at the first step whose exit code is not
+0, writes `FAILED at '<step>'`, and ends with exit code 1. If the season has no detections it ends with exit code 2
+and no bulletin, because the script of Chapter 13 ends with its warning and no outputs.
+
+Two things are not failures to `qgis_process`. An export that finds no page to export ends with exit code 0 and the
+error "No atlas features found" in its log, and writes no file (ledger L44). So the chain checks that the PDF
+exists, and fails if it does not. And a step may never end: section 5 shows one. So each step has a time limit,
+900 s by default, after which the chain stops it and fails.
+
+## 4. Every morning
+
+Windows starts programs at set times with **Task Scheduler**. It runs a program, not a Python file, so the chain has
+a wrapper, `qgis/daily.bat`, that sets the paths and starts `daily.py` with the Python of QGIS. Open it and change
+the four folders at its top to yours.
+
+A scheduled task starts in `C:\Windows\System32`, not in the folder of the file it runs (ledger L44), so `daily.bat`
+moves to its own folder first with `cd /d "%~dp0"`. It also ends with the exit code of `daily.py`: a batch file
+otherwise ends with the code of its last command, and Task Scheduler would show a failed chain as a success.
+
+Create the task from a Command Prompt:
+
+```
+schtasks /Create /TN FireBulletin /SC DAILY /ST 14:30 /TR "C:\kalteng\qgis\daily.bat"
+```
+
+`/TN` is the task's name, `/SC DAILY` runs it every day, `/ST` is the time, in the computer's own time zone, and `/TR` the program, as `schtasks
+/Create /?` lists them (ledger L44). Made this way it runs as you, and only while you are logged on: `/Query` shows
+**Logon Mode: Interactive only** (ledger L44). Look at it, run it now, and remove it with
+
+```
+schtasks /Query /TN FireBulletin /V /FO LIST
+schtasks /Run /TN FireBulletin
+schtasks /Delete /TN FireBulletin /F
+```
+
+The same task can be seen and changed in the **Task Scheduler** program of Windows.
+
+When to run it? The files fetched at 07:19 UTC were last changed at 06:43 and 06:45 UTC (ledger L44). The chain
+writes the Last-Modified date of each file into the log, so a few days of logs show when the files of your region
+change, and the task can be set after that.
+
+## 5. A scheduled run, and what went wrong
+
+A test task, made with `/SC ONCE` for two minutes later, ran a batch file like `daily.bat`, first for the live day
+and then for 14 September 2019 (ledger L44). Its log, shortened:
+
+```
+=== task started 19/12/2026 14:48:02.07 as <user> in C:\Windows\System32
+--- fetch N20: ... 100,550 bytes, 1196 rows
+--- fetch N21: ... 106,836 bytes, 1275 rows
+--- prepare 2026-12-19_J1_VIIRS_C2_SouthEast_Asia_24h.csv: ...   exit code 0, 18.9 s
+--- prepare 2026-12-19_J2_VIIRS_C2_SouthEast_Asia_24h.csv: ...   exit code 0, 18.6 s
+--- fire season: ...                                              exit code 0, 19.6 s
+--- detections per day: ...                                       exit code 0, 18.8 s
+--- detections per day and kabupaten: ...                         exit code 0, 18.4 s
+--- bulletin: qgis_process run native:atlaslayouttopdf
+```
+
+and then nothing, for five minutes. The PDF had been written at 14:50:59, 80 s after the step began, and was
+complete. But `qgis_process` did not end: it sat with no work to do until it was stopped by hand, since the chain had no time limit yet, and the log got
+`exit code 4294967295, 308.8 s` and `FAILED at 'bulletin'`. The 2019 run did the same.
+
+Reading the log narrowed it to one step, and trying the layout without each of its parts narrowed it to one item: a
+chart whose data expression called `aggregate()`. Chapter 15 explains why, and builds the chart without it; with
+that change the same export ended in 32 to 34 s (ledger L45). The lesson for this chapter is the time limit of each
+step: without it, a chain that hangs never writes `FAILED`, and nobody learns why the bulletin did not come.
+
+## 6. Check: the scheduled run against the dialog
+
+The fire season outputs of the scheduled run for 14 September 2019, in `today/`, against the same script run here
+from Python with the same inputs, which is what its dialog does (ledger L44):
+
+| Output | Scheduled | Here | Rows identical |
+|---|---|---|---|
+| Fire events | 1,415 | 1,415 | yes |
+| Events on peat | 483 | 483 | yes |
+| Events off peat | 932 | 932 | yes |
+| Detections with peat | 92,235 | 92,235 | yes |
+
+compared on the same fields as in Chapter 13. The command line, the scheduler and the dialog run the same algorithm on
+the same data, and give the same answer.
+
+Once the export was fixed, the whole chain for 14 September 2019 ran through `daily.bat` in 2 minutes 4 seconds:
+46.7 s for the fire season, 20.9 and 22.3 s for the two tables and 34.0 s for the bulletin, each
+including the start of `qgis_process` (ledger L44). A day with no season, 1 June 2019, ended with the script's warning in the log, `no bulletin` and exit
+code 2, and `daily.bat` passed the 2 on.
+
+![The first live bulletin, 19 December 2026: one NOAA-21 detection in Kapuas that day, 18 in the season so far.](images/14-live.png){fig-alt="An A4 bulletin page titled Fire bulletin, Kalimantan Tengah, Saturday 19 December 2026: VIIRS detections (NOAA-21, 375 m) and the fire events they form since 18 December. The map of the province shows one red detection on the day near the border of Kapuas and Barito Selatan and a few grey detections of the day before in the north and centre. The day in numbers: 1 detections, 0 of them on peat (0%). Most in Kapuas. 0 fire events burning on the day. Since 18 December: 18 detections in 0 fire events. A table lists Kapuas, 1 detection, 0% on peat. Two bar charts show 17 detections off peat on 18 December and 1 on 19 December. The table of fire events has a header and no rows."}
+
+The live chain, from the same task, gave the page above: on 19 December 2026 (WIB) one detection, by NOAA-21, in
+Kapuas, after 17 on 18 December, none on peat and too few to form a fire event (ledger L44). It is a quiet day in the
+wet season. The same layout on 14 September 2019 is Chapter 15.
+
+## Checkpoint
+
+You are ready for Chapter 15 when all of these are true:
+
+1. `qgis_process-qgis.bat run` runs `fire_season_script.py`, its parameters given as JSON on standard input.
+2. `daily.py --day 2019-09-14 --no-export` writes the six files of `today/` and a log that ends with `done, no export`.
+3. A second `prepare` of the same FIRMS file adds 0 detections.
+4. A task in Task Scheduler runs `daily.bat`, and its log is in the `logs` folder.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `'layername' is not recognized as an internal or external command` | a vertical bar on the command line | the parameters as JSON on standard input |
+| "is not a valid Processing script!" | `\` in the script path | forward slashes |
+| The task shows Last Result 0, but there is no bulletin | the batch file ended with the code of its last line | `exit /b` with the code of `daily.py` |
+| The task cannot find `daily.py` | it starts in `C:\Windows\System32` | `cd /d "%~dp0"` in the batch file |
+| The export ends with code 0, but there is no PDF | no page matched the filter: "No atlas features found" in the log | check that the day has detections; the chain fails on a missing PDF |
+| A step never ends, the PDF is there | `qgis_process` hangs on exit (Chapter 15) | the time limit of the step stops it; fix the layout |
+| The task did not run | you were logged off | **Interactive only** runs while you are logged on |
+
+## What comes next
+
+The chain ends with a PDF that Chapter 15 designs: the map of the day, the numbers of the day and the season, and
+charts, from one layout that fills itself from the day's files.
