@@ -1,0 +1,26 @@
+---
+title: "Tutorial template"
+description: "A starting point for an OSGeo Indonesia tutorial: a bilingual website of executed notebooks."
+toc: false
+---
+
+# Tutorial template
+
+This is the starting point for a tutorial by OSGeo Indonesia. It is a website of chapters, each a Jupyter
+notebook shown with its outputs or a plain page, in English, in Bahasa Indonesia or in both. Replace this
+page with an introduction to your own tutorial: what it teaches, who it is for, and what readers need
+before they start.
+
+## Chapters
+
+{{< include _chapters.md >}}
+
+A chapter written in one language only still appears in the other language's list, on a short page that
+links to the version that exists.
+
+## Before you start
+
+- **Software:** the environment in [`environment.yml`](https://github.com/osgeoid/tutorial-template/blob/main/environment.yml).
+- **Data:** the first chapter uses a small file in `sample-data/`, included in the repository.
+- **The notebooks:** each chapter is shown with the outputs of the author's run. The "View source" link at the
+  foot of each page opens it on GitHub, where you can download it and run it yourself.
