@@ -4,7 +4,7 @@ glance:
   build: "proyek `kalteng.qgz` dalam SRGI2013 / UTM zone 49S, satu GeoPackage `kalteng.gpkg` berisi batas wilayah dan tabel luas kebakaran SiPongi, serta musim dan zona waktu tutorial ini sebagai variabel proyek"
   needs: "QGIS 4.4, dan file-file di `sample-data/`"
   time: "sekitar 60 menit"
-  level: "lanjut; Anda sudah menyelesaikan QGIS Menengah: Aksesibilitas Kesehatan, atau sudah terbiasa dengan ekspresi, Processing, dan GeoPackage"
+  level: "lanjut; Anda sudah menyelesaikan QGIS Tingkat Menengah: Aksesibilitas Kesehatan, atau sudah terbiasa dengan ekspresi, Processing, dan GeoPackage"
 translated-from: e348976bffab
 ---
 
@@ -48,7 +48,7 @@ sepanjang tutorial.
 - menyimpan tanggal dan zona waktu sebagai variabel proyek, dan menghitung dengannya dalam ekspresi.
 
 **Sebelum menjalankan** bab ini, pasang QGIS 4.4. Tutorial ini melanjutkan
-[QGIS Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/), yang Bab 1-nya membandingkan dua
+[QGIS Tingkat Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/), yang Bab 1-nya membandingkan dua
 zona UTM dengan mengukur keduanya dan memulai satu GeoPackage. Bab ini melakukan hal yang sama untuk kasus yang lebih
 sulit dan melewati lebih cepat langkah-langkah yang sudah Anda lihat di sana.
 
@@ -183,7 +183,7 @@ Pilih `kabupaten`, buka kalkulator field, dan ketik di kotak ekspresi, tanpa mem
 floor((x_min($geometry) + 180) / 6) + 1
 ```
 
-Ini adalah zona UTM titik paling barat sebuah fitur (Bab 5 Dasar QGIS menjelaskan rumusnya). **Feature**
+Ini adalah zona UTM titik paling barat sebuah fitur (Bab 5 QGIS Tingkat Dasar menjelaskan rumusnya). **Feature**
 menampilkan setiap kabupaten berdasarkan field pertamanya, kode BPS. Dengan tanda panah di sampingnya, telusuri
 kabupaten satu per satu, lalu ganti `x_min` dengan `x_max`. Enam kabupaten terletak di zona 49 dari ujung ke ujung;
 Barito Selatan, Barito Utara, dan Barito Timur terletak di zona 50; Kapuas, Pulang Pisau, Gunung Mas, Murung Raya,

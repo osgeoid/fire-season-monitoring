@@ -46,7 +46,7 @@ Pengguna yang sudah menguasai QGIS: yang bisa melakukan join, memfilter, menulis
 sederhana, dan ingin membuat QGIS bekerja dalam skala besar dan dengan sendirinya. Analis di instansi kebencanaan,
 kehutanan, dan lingkungan hidup, serta mahasiswa penginderaan jauh dan geografi. Jika field calculator dan Processing
 masih baru bagi Anda, mulailah dengan
-[QGIS Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/).
+[QGIS Tingkat Menengah: Aksesibilitas Kesehatan](https://osgeo.id/health-accessibility/id/).
 
 ## Cakupan dan batasan
 
